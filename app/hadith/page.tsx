@@ -1,15 +1,13 @@
 import type { Metadata } from 'next'
 import { HadithListView } from '@/components/pages/HadithListView'
-import { getRequestLang } from '@/lib/request-lang'
 import { clipDescription, pageAlternates } from '@/lib/site'
 
+export const dynamic = 'force-static'
+
 export async function generateMetadata(): Promise<Metadata> {
-  const lang = await getRequestLang()
-  const title = lang === 'ru' ? 'Хадисы – Tilāwah' : 'Hadith – Tilāwah'
+  const title = 'Хадисы / Hadith – Tilāwah'
   const description =
-    lang === 'ru'
-      ? 'Сахих аль-Бухари и Сахих Муслим.'
-      : 'Sahih al-Bukhari and Sahih Muslim.'
+    'Сахих аль-Бухари и Сахих Муслим. Sahih al-Bukhari and Sahih Muslim.'
 
   return {
     title,
