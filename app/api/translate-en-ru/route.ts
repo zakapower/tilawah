@@ -5,8 +5,59 @@ export const runtime = 'nodejs'
 
 const MAX_BATCH = 40
 const MAX_CHARS = 12000
+const RATE_WINDOW_MS = 60_000
+const RATE_LIMIT = 30
+const MAX_RATE_KEYS = 2000
+
+const rateHits = new Map<string, number[]>()
+
+function isCrossSiteRequest(req: NextRequest): boolean {
+  const secFetchSite = req.headers.get('sec-fetch-site')
+  if (secFetchSite && secFetchSite !== 'same-origin' && secFetchSite !== 'none') {
+    return true
+  }
+  const origin = req.headers.get('origin')
+  if (origin) {
+    try {
+      if (new URL(origin).origin !== req.nextUrl.origin) return true
+    } catch {
+      return true
+    }
+  }
+  return false
+}
+
+function isRateLimited(req: NextRequest): boolean {
+  const forwarded = req.headers.get('x-forwarded-for')
+  const ip =
+    forwarded?.split(',')[0]?.trim() ||
+    req.headers.get('x-real-ip')?.trim() ||
+    'unknown'
+  const now = Date.now()
+  const cutoff = now - RATE_WINDOW_MS
+  const prev = rateHits.get(ip)
+  const recent = prev ? prev.filter((ts) => ts > cutoff) : []
+  if (recent.length >= RATE_LIMIT) {
+    rateHits.set(ip, recent)
+    return true
+  }
+  recent.push(now)
+  if (!rateHits.has(ip) && rateHits.size >= MAX_RATE_KEYS) {
+    const oldest = rateHits.keys().next().value
+    if (oldest !== undefined) rateHits.delete(oldest)
+  }
+  rateHits.set(ip, recent)
+  return false
+}
 
 export async function POST(req: NextRequest) {
+  if (isCrossSiteRequest(req)) {
+    return NextResponse.json({ error: 'forbidden' }, { status: 403 })
+  }
+  if (isRateLimited(req)) {
+    return NextResponse.json({ error: 'too many requests' }, { status: 429 })
+  }
+
   let body: unknown
   try {
     body = await req.json()

@@ -6,6 +6,7 @@ import { useParams, useRouter } from 'next/navigation'
 import { fetchHadithSections, peekHadithSections, prefetchHadithBookSections, prefetchHadithSection, seedHadithSections, warmHadithBookSectionsIdle } from '@/api/hadith'
 import { getHadithCollection } from '@/data/hadithCatalog'
 import type { HadithSectionMeta } from '@/data/types'
+import { pageTitle } from '@/lib/site'
 import { ReaderSkeleton } from '@/components/ReaderSkeleton'
 import { useRestoreListScroll } from '@/hooks/useRestoreListScroll'
 import { saveLastHadith, saveListScroll, peekLastHadithSection } from '@/utils/scrollMemory'
@@ -38,6 +39,11 @@ export function HadithBookView({
   const listPath = book ? `/hadith/${book.id}` : ''
 
   useRestoreListScroll(listPath, Boolean(sections) && !query.trim())
+
+  useEffect(() => {
+    const tab = book ? book.title[lang] : lang === 'ru' ? 'Хадисы' : 'Hadith'
+    document.title = pageTitle(tab)
+  }, [book, lang])
 
   useEffect(() => {
     if (!book) return
