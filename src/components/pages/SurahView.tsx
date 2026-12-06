@@ -7,7 +7,9 @@ import { prefetchSurah } from '@/api/quran'
 import { ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react'
 import { fetchSurah, peekSurah, prefetchNearbySurahs, seedSurah, warmSurahBothLangs } from '@/api/quran'
 import type { SurahContent } from '@/data/types'
+import { getSurahMeta } from '@/data/surahList'
 import { surahMeaningRu, surahTitleRu } from '@/data/surahNamesRu'
+import { pageTitle } from '@/lib/site'
 import { parseSurahPathRef } from '@/utils/ayahRef'
 import { CopyAyahButton } from '@/components/CopyAyahButton'
 import { FavoriteButton } from '@/components/FavoriteButton'
@@ -178,6 +180,19 @@ export function SurahView({
 
   const readerPath =
     Number.isFinite(n) && n >= 1 && n <= 114 ? `/quran/${n}` : null
+
+  useEffect(() => {
+    const valid = Number.isFinite(n) && n >= 1 && n <= 114
+    const meta = valid ? getSurahMeta(n) : null
+    const tab = valid
+      ? lang === 'ru'
+        ? `${n}. ${surahTitleRu(n, meta?.englishName ?? '')}`
+        : `${n}. ${meta?.englishName ?? n}`
+      : lang === 'ru'
+        ? 'Сура'
+        : 'Surah'
+    document.title = pageTitle(tab)
+  }, [n, lang])
   const title = surah
     ? lang === 'ru'
       ? surahTitleRu(surah.number, surah.englishName)

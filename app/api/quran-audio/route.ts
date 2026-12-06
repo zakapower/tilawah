@@ -1,27 +1,26 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getReciter } from '@/data/reciters'
+import { RECITERS } from '@/data/reciters'
 import { resolveChapterAudioUrl } from '@/api/quranAudio'
 
 export const runtime = 'nodejs'
 
 export async function GET(req: NextRequest) {
-  const reciter = Number(req.nextUrl.searchParams.get('reciter'))
+  const reciterParam = Number(req.nextUrl.searchParams.get('reciter'))
   const surah = Number(req.nextUrl.searchParams.get('surah'))
+  const reciter = RECITERS.find((r) => r.id === reciterParam)
 
   if (
-    !Number.isFinite(reciter) ||
-    !Number.isFinite(surah) ||
+    !reciter ||
+    !Number.isInteger(surah) ||
     surah < 1 ||
     surah > 114
   ) {
     return NextResponse.json({ error: 'bad params' }, { status: 400 })
   }
 
-  getReciter(reciter)
-
   let upstream: string
   try {
-    upstream = await resolveChapterAudioUrl(reciter, surah)
+    upstream = await resolveChapterAudioUrl(reciter.id, surah)
   } catch {
     return NextResponse.json({ error: 'resolve failed' }, { status: 502 })
   }
@@ -31,7 +30,7 @@ export async function GET(req: NextRequest) {
   try {
     const res = await fetch(upstream, {
       headers: range ? { Range: range } : undefined,
-      next: { revalidate: 86400 },
+      cache: 'no-store',
     })
 
     if (!res.ok || !res.body) {

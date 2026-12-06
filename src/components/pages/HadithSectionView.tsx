@@ -7,6 +7,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { fetchHadithSection, fetchHadithSections, peekHadithSection, peekHadithSections, prefetchHadithSection, prefetchNearbyHadithSections, seedHadithSection, seedHadithSections, warmHadithSectionBothLangs } from '@/api/hadith'
 import { getHadithCollection } from '@/data/hadithCatalog'
 import type { HadithItem, HadithSectionMeta } from '@/data/types'
+import { pageTitle } from '@/lib/site'
 import { CopyQuoteButton } from '@/components/CopyQuoteButton'
 import { FavoriteButton } from '@/components/FavoriteButton'
 import { ReaderSkeleton } from '@/components/ReaderSkeleton'
@@ -173,6 +174,11 @@ export function HadithSectionView({
   const searchParams = useSearchParams()
   const { lang, t } = useApp()
   const book = params.id ? getHadithCollection(params.id) : undefined
+
+  useEffect(() => {
+    const tab = book ? book.title[lang] : lang === 'ru' ? 'Хадисы' : 'Hadith'
+    document.title = pageTitle(tab)
+  }, [book, lang])
   const pathRef = useMemo(
     () => parseHadithSectionPathRef(String(params.sectionId ?? '')),
     [params.sectionId],

@@ -3,8 +3,17 @@
 const GTX =
   'https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=ru&dt=t&q='
 const CONCURRENCY = 6
+const MAX_MEM_ENTRIES = 4000
 
 const mem = new Map<string, string>()
+
+function memSet(key: string, value: string) {
+  if (!mem.has(key) && mem.size >= MAX_MEM_ENTRIES) {
+    const oldest = mem.keys().next().value
+    if (oldest !== undefined) mem.delete(oldest)
+  }
+  mem.set(key, value)
+}
 
 function canUseStorage() {
   return typeof window !== 'undefined' && typeof localStorage !== 'undefined'
@@ -65,14 +74,14 @@ function cacheGet(key: string): string | null {
   if (mem.has(key)) return mem.get(key) ?? null
   const store = readStore()
   if (key in store) {
-    mem.set(key, store[key])
+    memSet(key, store[key])
     return store[key]
   }
   return null
 }
 
 function cacheSet(key: string, value: string) {
-  mem.set(key, value)
+  memSet(key, value)
   const store = readStore()
   store[key] = value
   writeStore(store)
