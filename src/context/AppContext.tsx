@@ -4,13 +4,15 @@ import {
   createContext,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react'
 import { useRouter } from 'next/navigation'
 import type { Lang } from '@/data/types'
-import { LANG_COOKIE } from '@/lib/lang'
+import { LANG_COOKIE, parseLang } from '@/lib/lang'
 
 export type Theme = 'light' | 'dark'
 
@@ -68,6 +70,24 @@ function clampScale(n: number) {
   )
 }
 
+const useIsomorphicLayoutEffect =
+  typeof window !== 'undefined' ? useLayoutEffect : useEffect
+
+function readLangCookie(): Lang | null {
+  if (typeof document === 'undefined') return null
+  try {
+    for (const part of document.cookie.split(';')) {
+      const eq = part.indexOf('=')
+      if (eq === -1) continue
+      if (part.slice(0, eq).trim() !== LANG_COOKIE) continue
+      return parseLang(decodeURIComponent(part.slice(eq + 1).trim()))
+    }
+  } catch {
+    /* ignore */
+  }
+  return null
+}
+
 function writeLangCookie(lang: Lang) {
   document.cookie = `${LANG_COOKIE}=${lang}; path=/; max-age=31536000; samesite=lax`
 }
@@ -99,6 +119,7 @@ export function AppProvider({
 }) {
   const router = useRouter()
   const [lang, setLangState] = useState<Lang>(initialLang)
+  const userToggledRef = useRef(false)
   const [theme, setTheme] = useState<Theme>('dark')
   const [themeReady, setThemeReady] = useState(false)
   const [fontAr, setFontArState] = useState(FONT_SCALE_DEFAULT)
@@ -111,8 +132,16 @@ export function AppProvider({
     setFontTrState(readStoredScale(FONT_TR_KEY))
   }, [])
 
-  useEffect(() => {
-    setLangState(initialLang)
+  // Static routes (e.g. /quran/[ref], /hadith/[id]) render RootLayout at build
+  // time with the default 'ru' initialLang. Always prefer the client cookie so
+  // navigating to or reloading a static page never resets the chosen language.
+  useIsomorphicLayoutEffect(() => {
+    const cookieLang = readLangCookie()
+    if (cookieLang) {
+      setLangState(cookieLang)
+    } else if (!userToggledRef.current) {
+      setLangState(initialLang)
+    }
   }, [initialLang])
 
   useEffect(() => {
@@ -156,6 +185,7 @@ export function AppProvider({
       fontAr,
       fontTr,
       setLang: (next) => {
+        userToggledRef.current = true
         writeLangCookie(next)
         setLangState(next)
         scheduleRouterRefresh(router)
@@ -168,6 +198,7 @@ export function AppProvider({
       },
       toggleLang: () => {
         const next: Lang = lang === 'ru' ? 'en' : 'ru'
+        userToggledRef.current = true
         writeLangCookie(next)
         setLangState(next)
         scheduleRouterRefresh(router)
