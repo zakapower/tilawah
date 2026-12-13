@@ -2,6 +2,7 @@
 
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useLayoutEffect,
@@ -166,6 +167,7 @@ export function AppProvider({
   }, [theme, themeReady])
 
   useEffect(() => {
+    if (!themeReady) return
     const root = document.documentElement
     root.style.setProperty('--reader-ar-scale', String(fontAr))
     root.style.setProperty('--reader-tr-scale', String(fontTr))
@@ -175,7 +177,42 @@ export function AppProvider({
     } catch {
       /* ignore */
     }
-  }, [fontAr, fontTr])
+  }, [fontAr, fontTr, themeReady])
+
+  const t = useCallback(
+    (ru: string, en: string) => (lang === 'ru' ? ru : en),
+    [lang],
+  )
+
+  const setLang = useCallback(
+    (next: Lang) => {
+      userToggledRef.current = true
+      writeLangCookie(next)
+      setLangState(next)
+      scheduleRouterRefresh(router)
+    },
+    [router],
+  )
+
+  const toggleLang = useCallback(() => {
+    const next: Lang = lang === 'ru' ? 'en' : 'ru'
+    userToggledRef.current = true
+    writeLangCookie(next)
+    setLangState(next)
+    scheduleRouterRefresh(router)
+  }, [lang, router])
+
+  const setFontAr = useCallback((n: number) => setFontArState(clampScale(n)), [])
+  const setFontTr = useCallback((n: number) => setFontTrState(clampScale(n)), [])
+  const resetFonts = useCallback(() => {
+    setFontArState(FONT_SCALE_DEFAULT)
+    setFontTrState(FONT_SCALE_DEFAULT)
+  }, [])
+
+  const toggleTheme = useCallback(() => {
+    document.documentElement.classList.add('theme-changing')
+    setTheme((prev) => (prev === 'light' ? 'dark' : 'light'))
+  }, [])
 
   const value = useMemo<AppState>(
     () => ({
@@ -184,32 +221,28 @@ export function AppProvider({
       themeReady,
       fontAr,
       fontTr,
-      setLang: (next) => {
-        userToggledRef.current = true
-        writeLangCookie(next)
-        setLangState(next)
-        scheduleRouterRefresh(router)
-      },
-      setFontAr: (n) => setFontArState(clampScale(n)),
-      setFontTr: (n) => setFontTrState(clampScale(n)),
-      resetFonts: () => {
-        setFontArState(FONT_SCALE_DEFAULT)
-        setFontTrState(FONT_SCALE_DEFAULT)
-      },
-      toggleLang: () => {
-        const next: Lang = lang === 'ru' ? 'en' : 'ru'
-        userToggledRef.current = true
-        writeLangCookie(next)
-        setLangState(next)
-        scheduleRouterRefresh(router)
-      },
-      toggleTheme: () => {
-        document.documentElement.classList.add('theme-changing')
-        setTheme((t) => (t === 'light' ? 'dark' : 'light'))
-      },
-      t: (ru, en) => (lang === 'ru' ? ru : en),
+      setLang,
+      setFontAr,
+      setFontTr,
+      resetFonts,
+      toggleLang,
+      toggleTheme,
+      t,
     }),
-    [lang, theme, themeReady, fontAr, fontTr, router],
+    [
+      lang,
+      theme,
+      themeReady,
+      fontAr,
+      fontTr,
+      setLang,
+      setFontAr,
+      setFontTr,
+      resetFonts,
+      toggleLang,
+      toggleTheme,
+      t,
+    ],
   )
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
-import { fetchHadithSections, peekHadithSections, prefetchHadithBookSections, prefetchHadithSection, seedHadithSections, warmHadithBookSectionsIdle } from '@/api/hadith'
+import { fetchHadithSections, peekHadithSections, prefetchHadithSection, seedHadithSections } from '@/api/hadith'
 import { getHadithCollection } from '@/data/hadithCatalog'
 import type { HadithSectionMeta } from '@/data/types'
 import { pageTitle } from '@/lib/site'
@@ -84,43 +84,11 @@ export function HadithBookView({
 
   useEffect(() => {
     if (!book || !sections?.length) return
-    const ids = sections.map((s) => s.id)
-    prefetchHadithBookSections(book.id, lang, ids)
     const lastSection = peekLastHadithSection(book.id)
-    if (lastSection && ids.includes(lastSection)) {
+    if (lastSection && sections.some((s) => s.id === lastSection)) {
       prefetchHadithSection(book.id, lastSection, lang)
-    }
-    let cancelled = false
-    const warmRest = () => {
-      if (cancelled) return
-      warmHadithBookSectionsIdle(book.id, lang, ids, {
-        focusId: lastSection,
-        max: 14,
-      })
-    }
-    const ric = (
-      window as Window & {
-        requestIdleCallback?: (
-          cb: () => void,
-          opts?: { timeout: number },
-        ) => number
-        cancelIdleCallback?: (id: number) => void
-      }
-    ).requestIdleCallback
-    const cic = (
-      window as Window & { cancelIdleCallback?: (id: number) => void }
-    ).cancelIdleCallback
-    let idleId: number | undefined
-    let timeoutId: number | undefined
-    if (typeof ric === 'function') {
-      idleId = ric(warmRest, { timeout: 6000 })
-    } else {
-      timeoutId = window.setTimeout(warmRest, 1200)
-    }
-    return () => {
-      cancelled = true
-      if (idleId != null && typeof cic === 'function') cic(idleId)
-      if (timeoutId != null) window.clearTimeout(timeoutId)
+    } else if (sections[0]) {
+      prefetchHadithSection(book.id, sections[0].id, lang)
     }
   }, [book, lang, sections])
 

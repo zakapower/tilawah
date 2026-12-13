@@ -4,13 +4,12 @@ import { useEffect, useId, useState } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { SiGithub } from '@icons-pack/react-simple-icons'
-import { BookOpen, Bookmark, Menu, Moon, Sun, X } from 'lucide-react'
-import { warmHadithCatalog } from '@/api/hadith'
+import { BookOpen, Bookmark, Home, Info, Menu, Moon, ScrollText, Sun, X } from 'lucide-react'
 import { useApp } from '../context/AppContext'
 import { SettingsPopover } from './SettingsPopover'
 import './Header.css'
 
-const GITHUB_URL = 'https://github.com/zakapower'
+const GITHUB_URL = 'https://github.com/zakapower/tilawah'
 
 const MAIN_ROUTES = ['/', '/quran', '/hadith', '/about', '/favorites'] as const
 
@@ -21,11 +20,14 @@ export function Header() {
   const [menuOpen, setMenuOpen] = useState(false)
   const menuId = useId()
 
-  function navClass(href: string, end = false) {
-    const active = end
+  function isNavActive(href: string, end = false) {
+    return end
       ? pathname === href
       : pathname === href || pathname.startsWith(`${href}/`)
-    return active ? 'active' : undefined
+  }
+
+  function navClass(href: string, end = false) {
+    return isNavActive(href, end) ? 'active' : undefined
   }
 
   const favoritesActive =
@@ -40,21 +42,30 @@ export function Header() {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setMenuOpen(false)
     }
+    const mq = window.matchMedia('(min-width: 721px)')
+    const onDesktop = (e: MediaQueryListEvent) => {
+      if (e.matches) setMenuOpen(false)
+    }
+    if (mq.matches) {
+      setMenuOpen(false)
+      return
+    }
     window.addEventListener('keydown', onKey)
+    mq.addEventListener('change', onDesktop)
     document.documentElement.classList.add('menu-open')
     return () => {
       window.removeEventListener('keydown', onKey)
+      mq.removeEventListener('change', onDesktop)
       document.documentElement.classList.remove('menu-open')
     }
   }, [menuOpen])
 
-  // Prefetch main tabs + warm hadith catalog while the browser is idle.
+  // Prefetch main tabs while the browser is idle.
   useEffect(() => {
     let cancelled = false
     const warm = () => {
       if (cancelled) return
       for (const href of MAIN_ROUTES) router.prefetch(href)
-      warmHadithCatalog()
     }
     const ric = (
       window as Window & {
@@ -84,7 +95,6 @@ export function Header() {
 
   function prefetchRoute(href: string) {
     router.prefetch(href)
-    if (href === '/hadith') warmHadithCatalog()
   }
 
   const toolControls = (
@@ -157,34 +167,42 @@ export function Header() {
             <Link
               href="/"
               className={navClass('/', true)}
+              aria-current={isNavActive('/', true) ? 'page' : undefined}
               prefetch
               onPointerEnter={() => prefetchRoute('/')}
             >
-              {t('Главная', 'Home')}
+              <Home className="site-nav__icon" strokeWidth={2} aria-hidden />
+              <span className="site-nav__label">{t('Главная', 'Home')}</span>
             </Link>
             <Link
               href="/quran"
               className={navClass('/quran')}
+              aria-current={isNavActive('/quran') ? 'page' : undefined}
               prefetch
               onPointerEnter={() => prefetchRoute('/quran')}
             >
-              {t('Коран', 'Qur’an')}
+              <BookOpen className="site-nav__icon" strokeWidth={2} aria-hidden />
+              <span className="site-nav__label">{t('Коран', 'Qur’an')}</span>
             </Link>
             <Link
               href="/hadith"
               className={navClass('/hadith')}
+              aria-current={isNavActive('/hadith') ? 'page' : undefined}
               prefetch
               onPointerEnter={() => prefetchRoute('/hadith')}
             >
-              {t('Хадисы', 'Hadith')}
+              <ScrollText className="site-nav__icon" strokeWidth={2} aria-hidden />
+              <span className="site-nav__label">{t('Хадисы', 'Hadith')}</span>
             </Link>
             <Link
               href="/about"
               className={navClass('/about')}
+              aria-current={isNavActive('/about') ? 'page' : undefined}
               prefetch
               onPointerEnter={() => prefetchRoute('/about')}
             >
-              {t('О проекте', 'About')}
+              <Info className="site-nav__icon" strokeWidth={2} aria-hidden />
+              <span className="site-nav__label">{t('О проекте', 'About')}</span>
             </Link>
           </nav>
 
@@ -255,6 +273,7 @@ export function Header() {
                   href={GITHUB_URL}
                   target="_blank"
                   rel="noopener noreferrer"
+                  onClick={() => setMenuOpen(false)}
                 >
                   <SiGithub
                     className="site-menu__action-icon"
@@ -276,6 +295,7 @@ export function Header() {
         <button
           type="button"
           className="site-menu__backdrop"
+          tabIndex={-1}
           aria-label={t('Закрыть меню', 'Close menu')}
           onClick={() => setMenuOpen(false)}
         />

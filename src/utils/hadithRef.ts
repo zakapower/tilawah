@@ -21,7 +21,12 @@ export type HadithSectionPathRef = {
 
 /** Разбор сегмента пути: «1», «1:424». */
 export function parseHadithSectionPathRef(input: string): HadithSectionPathRef | null {
-  const raw = decodeURIComponent(input.trim())
+  let raw: string
+  try {
+    raw = decodeURIComponent(input.trim())
+  } catch {
+    return null
+  }
   const onlySection = raw.match(/^(\d{1,4})$/)
   if (onlySection) {
     return { sectionId: onlySection[1], hadithNumber: null }

@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { notFound } from 'next/navigation'
 import { SurahView } from '@/components/pages/SurahView'
 import { fetchSurah } from '@/api/quran'
 import { getRequestLang } from '@/lib/request-lang'
@@ -63,12 +64,13 @@ export default async function SurahPage({
   const parsed = parseSurahPathRef(ref)
   const n = parsed?.surah ?? NaN
 
-  const initialByLang =
-    Number.isFinite(n) && n >= 1 && n <= 114
-      ? await loadBothLangs((lang) =>
-          fetchSurah(n, lang).catch(() => null),
-        )
-      : {}
+  if (!parsed || !Number.isFinite(n) || n < 1 || n > 114) {
+    notFound()
+  }
+
+  const initialByLang = await loadBothLangs((lang) =>
+    fetchSurah(n, lang).catch(() => null),
+  )
 
   return <SurahView initialByLang={initialByLang} />
 }

@@ -28,13 +28,7 @@
 
 .reader-skel__bone {
   border-radius: 0.4rem;
-  background: linear-gradient(
-    105deg,
-    color-mix(in srgb, var(--wash) 88%, var(--line)) 0%,
-    color-mix(in srgb, var(--surface) 70%, var(--wash)) 42%,
-    color-mix(in srgb, var(--wash) 88%, var(--line)) 78%
-  );
-  background-size: 220% 100%;
+  background: color-mix(in srgb, var(--wash) 84%, var(--line));
   animation: reader-skel-shimmer 1.55s ease-in-out infinite;
 }
 
@@ -272,17 +266,12 @@
 }
 
 @keyframes reader-skel-shimmer {
-  0% {
-    background-position: 100% 0;
-    opacity: 0.72;
+  0%,
+  100% {
+    opacity: 0.48;
   }
   50% {
-    background-position: 0% 0;
-    opacity: 1;
-  }
-  100% {
-    background-position: 100% 0;
-    opacity: 0.72;
+    opacity: 0.92;
   }
 }
 

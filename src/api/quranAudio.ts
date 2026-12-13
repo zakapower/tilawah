@@ -29,7 +29,9 @@ export type ChapterAudioPack = {
 }
 
 const packCache = new Map<string, ChapterAudioPack>()
+const packInflight = new Map<string, Promise<ChapterAudioPack>>()
 const wordsCache = new Map<number, Map<number, string[]>>()
+const wordsInflight = new Map<number, Promise<Map<number, string[]>>>()
 const upstreamUrlCache = new Map<string, string>()
 
 function packKey(reciterId: number, chapter: number) {
@@ -102,18 +104,28 @@ export async function fetchChapterAudioPack(
     return stored
   }
 
+  const pending = packInflight.get(key)
+  if (pending) return pending
+
   const meta = getSurahMeta(chapter)
   if (!meta) throw new Error('surah not found')
 
-  const file = await fetchChapterRecitation(reciterId, chapter)
-  const out: ChapterAudioPack = {
-    audioUrl: localChapterAudioPath(reciterId, chapter),
-    timestamps: mapAbsoluteTimestamps(file.timestamps),
-  }
-  packCache.set(key, out)
-  cacheSet(PACK_NS, key, out)
-  upstreamUrlCache.set(key, file.audio_url!)
-  return out
+  const promise = (async () => {
+    const file = await fetchChapterRecitation(reciterId, chapter)
+    const out: ChapterAudioPack = {
+      audioUrl: localChapterAudioPath(reciterId, chapter),
+      timestamps: mapAbsoluteTimestamps(file.timestamps),
+    }
+    packCache.set(key, out)
+    cacheSet(PACK_NS, key, out)
+    upstreamUrlCache.set(key, file.audio_url!)
+    return out
+  })().finally(() => {
+    packInflight.delete(key)
+  })
+
+  packInflight.set(key, promise)
+  return promise
 }
 
 type WordsPage = {
@@ -125,7 +137,26 @@ type WordsPage = {
       text?: string
     }>
   }>
-  pagination: { next_page: number | null }
+  pagination: { next_page: number | null; total_pages?: number }
+}
+
+async function fetchWordsPage(chapter: number, page: number): Promise<WordsPage> {
+  const res = await fetch(
+    `${API}/verses/by_chapter/${chapter}?words=true&word_fields=text_uthmani&per_page=50&page=${page}`,
+    { cache: 'force-cache' },
+  )
+  if (!res.ok) throw new Error(`words ${chapter} p${page} failed`)
+  return (await res.json()) as WordsPage
+}
+
+function collectWordsPage(map: Map<number, string[]>, data: WordsPage) {
+  for (const v of data.verses ?? []) {
+    const words = (v.words ?? [])
+      .filter((w) => w.char_type_name === 'word')
+      .map((w) => w.text_uthmani || w.text || '')
+      .filter(Boolean)
+    map.set(v.verse_number, words)
+  }
 }
 
 export async function fetchChapterWords(
@@ -142,29 +173,44 @@ export async function fetchChapterWords(
     return map
   }
 
-  const map = new Map<number, string[]>()
-  let page = 1
-  for (;;) {
-    const res = await fetch(
-      `${API}/verses/by_chapter/${chapter}?words=true&word_fields=text_uthmani&per_page=50&page=${page}`,
-      { cache: 'force-cache' },
-    )
-    if (!res.ok) throw new Error(`words ${chapter} p${page} failed`)
-    const data = (await res.json()) as WordsPage
-    for (const v of data.verses ?? []) {
-      const words = (v.words ?? [])
-        .filter((w) => w.char_type_name === 'word')
-        .map((w) => w.text_uthmani || w.text || '')
-        .filter(Boolean)
-      map.set(v.verse_number, words)
-    }
-    if (data.pagination?.next_page == null) break
-    page = data.pagination.next_page
-  }
+  const pending = wordsInflight.get(chapter)
+  if (pending) return pending
 
-  wordsCache.set(chapter, map)
-  const serial: Record<string, string[]> = {}
-  for (const [k, v] of map) serial[String(k)] = v
-  cacheSet('audio-words', String(chapter), serial)
-  return map
+  const promise = (async () => {
+    const map = new Map<number, string[]>()
+    const first = await fetchWordsPage(chapter, 1)
+    collectWordsPage(map, first)
+
+    const totalPages = first.pagination?.total_pages
+    if (typeof totalPages === 'number' && totalPages > 1) {
+      const restPages: number[] = []
+      for (let p = 2; p <= totalPages; p += 1) restPages.push(p)
+      // Fetch remaining pages in parallel batches of 4
+      for (let i = 0; i < restPages.length; i += 4) {
+        const batch = restPages.slice(i, i + 4)
+        const results = await Promise.all(
+          batch.map((p) => fetchWordsPage(chapter, p)),
+        )
+        for (const data of results) collectWordsPage(map, data)
+      }
+    } else if (first.pagination?.next_page != null) {
+      let page: number | null = first.pagination.next_page
+      while (page != null) {
+        const data = await fetchWordsPage(chapter, page)
+        collectWordsPage(map, data)
+        page = data.pagination?.next_page ?? null
+      }
+    }
+
+    wordsCache.set(chapter, map)
+    const serial: Record<string, string[]> = {}
+    for (const [k, v] of map) serial[String(k)] = v
+    cacheSet('audio-words', String(chapter), serial)
+    return map
+  })().finally(() => {
+    wordsInflight.delete(chapter)
+  })
+
+  wordsInflight.set(chapter, promise)
+  return promise
 }

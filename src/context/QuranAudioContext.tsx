@@ -38,8 +38,6 @@ type QuranAudioApi = {
   reciterId: number
   surah: number | null
   ayah: number | null
-  activeWordIndex: number | null
-  progress: number
   wordsByAyah: Map<number, string[]> | null
   wordsChapter: number | null
   openAndPlay: (opts: { surah: number; ayah?: number }) => void
@@ -55,6 +53,7 @@ type QuranAudioApi = {
 }
 
 const QuranAudioContext = createContext<QuranAudioApi | null>(null)
+const QuranAudioWordContext = createContext<number | null>(null)
 
 function clampAyah(ayah: number, timestamps: AyahTiming[]) {
   if (timestamps.length === 0) return Math.max(1, ayah)
@@ -123,9 +122,12 @@ export function QuranAudioProvider({ children }: { children: ReactNode }) {
   const audioUrlRef = useRef<string>('')
   const targetRef = useRef<PlayTarget | null>(null)
   const loadGenRef = useRef(0)
-  const ignoreErrorRef = useRef(false)
+  const playGenRef = useRef(0)
+  const wordsGenRef = useRef(0)
+  const ignoreErrorCountRef = useRef(0)
   const finishingRef = useRef(false)
   const syncLockRef = useRef(0)
+  const visibleRef = useRef(false)
   const progressElRef = useRef<HTMLElement | null>(null)
   const progressValueRef = useRef(0)
 
@@ -137,7 +139,6 @@ export function QuranAudioProvider({ children }: { children: ReactNode }) {
   const [surah, setSurah] = useState<number | null>(null)
   const [ayah, setAyah] = useState<number | null>(null)
   const [activeWordIndex, setActiveWordIndex] = useState<number | null>(null)
-  const [progress, setProgress] = useState(0)
   const [wordsByAyah, setWordsByAyah] = useState<Map<number, string[]> | null>(
     null,
   )
@@ -149,14 +150,6 @@ export function QuranAudioProvider({ children }: { children: ReactNode }) {
     progressValueRef.current = next
     progressElRef.current?.style.setProperty('--p', String(next))
   }, [])
-
-  const commitProgress = useCallback(
-    (p: number) => {
-      paintProgress(p)
-      setProgress(p)
-    },
-    [paintProgress],
-  )
 
   const registerProgressEl = useCallback(
     (el: HTMLElement | null) => {
@@ -181,15 +174,18 @@ export function QuranAudioProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const close = useCallback(() => {
+    loadGenRef.current += 1
+    playGenRef.current += 1
+    visibleRef.current = false
     const audio = audioRef.current
     if (audio) audio.pause()
     setPlaying(false)
     setVisible(false)
     setActiveWordIndex(null)
-    commitProgress(0)
+    paintProgress(0)
     setError(null)
     setLoading(false)
-  }, [commitProgress])
+  }, [paintProgress])
 
   useEffect(() => {
     if (!visible || surah == null) return
@@ -207,91 +203,109 @@ export function QuranAudioProvider({ children }: { children: ReactNode }) {
     const audio = audioRef.current
     if (audio && !audio.paused) audio.pause()
     setPlaying(false)
-    commitProgress(1)
+    paintProgress(1)
     setActiveWordIndex(null)
     window.setTimeout(() => {
       finishingRef.current = false
     }, 200)
-  }, [commitProgress])
+  }, [paintProgress])
 
-  const playAyah = useCallback(async (ayahNumber: number, autoplay: boolean) => {
-    const audio = audioRef.current
-    const timestamps = timestampsRef.current
-    const url = audioUrlRef.current
-    if (!audio || !url || timestamps.length === 0) return
+  const playAyah = useCallback(
+    async (ayahNumber: number, autoplay: boolean, expectedLoadGen?: number) => {
+      const audio = audioRef.current
+      const timestamps = timestampsRef.current
+      const url = audioUrlRef.current
+      if (!audio || !url || timestamps.length === 0) return
 
-    const clamped = clampAyah(ayahNumber, timestamps)
-    const row = timestamps.find((t) => t.ayah === clamped) ?? timestamps[0]
+      const loadGen = expectedLoadGen ?? loadGenRef.current
+      const playGen = ++playGenRef.current
+      const isStale = () =>
+        playGen !== playGenRef.current || loadGen !== loadGenRef.current
 
-    const surahNum = targetRef.current?.surah
-    if (surahNum != null) {
-      targetRef.current = { surah: surahNum, ayah: row.ayah }
-      writeLastAyah(surahNum, row.ayah)
-    }
-    setAyah(row.ayah)
-    setActiveWordIndex(null)
-    commitProgress(0)
-    finishingRef.current = false
-    scrollAyahIntoView(row.ayah)
+      const clamped = clampAyah(ayahNumber, timestamps)
+      const row = timestamps.find((t) => t.ayah === clamped) ?? timestamps[0]
 
-    syncLockRef.current += 1
-    ignoreErrorRef.current = true
-    try {
-      const needsLoad = !sameAudioUrl(audio.src, url)
-      if (needsLoad) {
-        await loadAudioSrc(audio, url)
+      const surahNum = targetRef.current?.surah
+      if (surahNum != null) {
+        targetRef.current = { surah: surahNum, ayah: row.ayah }
+        writeLastAyah(surahNum, row.ayah)
       }
+      setAyah(row.ayah)
+      setActiveWordIndex(null)
+      paintProgress(0)
+      finishingRef.current = false
+      scrollAyahIntoView(row.ayah)
 
-      const targetSec = row.fromMs / 1000
+      syncLockRef.current += 1
+      ignoreErrorCountRef.current += 1
       try {
-        if (Math.abs(audio.currentTime - targetSec) > 0.04) {
-          await new Promise<void>((resolve) => {
-            let done = false
-            const finish = () => {
-              if (done) return
-              done = true
-              audio.removeEventListener('seeked', finish)
-              window.clearTimeout(timer)
-              resolve()
-            }
-            const timer = window.setTimeout(finish, 400)
-            audio.addEventListener('seeked', finish)
-            try {
-              audio.currentTime = targetSec
-            } catch {
-              finish()
-            }
-          })
+        const needsLoad = !sameAudioUrl(audio.src, url)
+        if (needsLoad) {
+          await loadAudioSrc(audio, url)
+          if (isStale()) return
+        }
+
+        const targetSec = row.fromMs / 1000
+        try {
+          if (Math.abs(audio.currentTime - targetSec) > 0.04) {
+            await new Promise<void>((resolve) => {
+              let done = false
+              const finish = () => {
+                if (done) return
+                done = true
+                audio.removeEventListener('seeked', finish)
+                window.clearTimeout(timer)
+                resolve()
+              }
+              const timer = window.setTimeout(finish, 400)
+              audio.addEventListener('seeked', finish)
+              try {
+                audio.currentTime = targetSec
+              } catch {
+                finish()
+              }
+            })
+            if (isStale()) return
+          }
+        } catch {
+          /* ignore */
+        }
+
+        if (autoplay) {
+          await audio.play()
+          if (isStale()) {
+            if (!visibleRef.current) audio.pause()
+            return
+          }
+          setPlaying(true)
+          setError(null)
+          setActiveWordIndex(
+            findActiveWordIndex(row.segments, audio.currentTime * 1000),
+          )
+        } else {
+          if (isStale()) return
+          setActiveWordIndex(
+            findActiveWordIndex(row.segments, audio.currentTime * 1000),
+          )
         }
       } catch {
-        /* ignore */
+        if (isStale()) return
+        setPlaying(false)
+        setError('play-failed')
+      } finally {
+        ignoreErrorCountRef.current = Math.max(0, ignoreErrorCountRef.current - 1)
+        syncLockRef.current = Math.max(0, syncLockRef.current - 1)
       }
-
-      if (autoplay) {
-        await audio.play()
-        setPlaying(true)
-        setError(null)
-        setActiveWordIndex(
-          findActiveWordIndex(row.segments, audio.currentTime * 1000),
-        )
-      } else {
-        setActiveWordIndex(
-          findActiveWordIndex(row.segments, audio.currentTime * 1000),
-        )
-      }
-    } catch {
-      setPlaying(false)
-      setError('play-failed')
-    } finally {
-      ignoreErrorRef.current = false
-      syncLockRef.current = Math.max(0, syncLockRef.current - 1)
-    }
-  }, [commitProgress])
+    },
+    [paintProgress],
+  )
 
   const ensureWords = useCallback((chapter: number) => {
     if (!Number.isFinite(chapter) || chapter < 1 || chapter > 114) return
+    const gen = ++wordsGenRef.current
     void fetchChapterWords(chapter)
       .then((words) => {
+        if (gen !== wordsGenRef.current) return
         setWordsChapter(chapter)
         setWordsByAyah(words)
       })
@@ -303,6 +317,7 @@ export function QuranAudioProvider({ children }: { children: ReactNode }) {
   const loadAndPlay = useCallback(
     async (opts: { surah: number; ayah: number; reciter: number }) => {
       const gen = ++loadGenRef.current
+      visibleRef.current = true
       setVisible(true)
       setLoading(true)
       setError(null)
@@ -319,7 +334,7 @@ export function QuranAudioProvider({ children }: { children: ReactNode }) {
         timestampsRef.current = pack.timestamps
         audioUrlRef.current = pack.audioUrl
 
-        await playAyah(opts.ayah, true)
+        await playAyah(opts.ayah, true, gen)
       } catch {
         if (gen !== loadGenRef.current) return
         setPlaying(false)
@@ -344,9 +359,21 @@ export function QuranAudioProvider({ children }: { children: ReactNode }) {
         timestampsRef.current.length > 0 &&
         audioUrlRef.current
       ) {
+        const gen = ++loadGenRef.current
+        const reopening = !visibleRef.current
+        const audio = audioRef.current
+        const needsLoad =
+          !audio ||
+          !sameAudioUrl(audio.src, audioUrlRef.current) ||
+          audio.readyState < 1
+        visibleRef.current = true
         setVisible(true)
         setError(null)
-        void playAyah(start, true)
+        ensureWords(opts.surah)
+        if (reopening || needsLoad) setLoading(true)
+        void playAyah(start, true, gen).finally(() => {
+          if (gen === loadGenRef.current) setLoading(false)
+        })
         return
       }
 
@@ -356,7 +383,7 @@ export function QuranAudioProvider({ children }: { children: ReactNode }) {
         reciter: reciterId,
       })
     },
-    [ayah, loadAndPlay, playAyah, reciterId, surah],
+    [ayah, ensureWords, loadAndPlay, playAyah, reciterId, surah],
   )
 
   const retry = useCallback(() => {
@@ -500,13 +527,12 @@ export function QuranAudioProvider({ children }: { children: ReactNode }) {
       setPlaying(false)
       cancelAnimationFrame(raf)
       syncFromClock()
-      setProgress(progressValueRef.current)
     }
     const onEnded = () => {
       finishSurah()
     }
     const onError = () => {
-      if (ignoreErrorRef.current) return
+      if (ignoreErrorCountRef.current > 0) return
       setPlaying(false)
       setError('load-failed')
     }
@@ -537,8 +563,6 @@ export function QuranAudioProvider({ children }: { children: ReactNode }) {
       reciterId: hydrated ? reciterId : DEFAULT_RECITER_ID,
       surah,
       ayah,
-      activeWordIndex,
-      progress,
       wordsByAyah,
       wordsChapter,
       openAndPlay,
@@ -561,8 +585,6 @@ export function QuranAudioProvider({ children }: { children: ReactNode }) {
       reciterId,
       surah,
       ayah,
-      activeWordIndex,
-      progress,
       wordsByAyah,
       wordsChapter,
       openAndPlay,
@@ -580,7 +602,9 @@ export function QuranAudioProvider({ children }: { children: ReactNode }) {
 
   return (
     <QuranAudioContext.Provider value={value}>
-      {children}
+      <QuranAudioWordContext.Provider value={activeWordIndex}>
+        {children}
+      </QuranAudioWordContext.Provider>
       <audio ref={audioRef} preload="metadata" playsInline />
     </QuranAudioContext.Provider>
   )
@@ -592,4 +616,8 @@ export function useQuranAudio(): QuranAudioApi {
     throw new Error('useQuranAudio must be used within QuranAudioProvider')
   }
   return ctx
+}
+
+export function useQuranAudioWord(): number | null {
+  return useContext(QuranAudioWordContext)
 }

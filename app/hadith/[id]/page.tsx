@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { notFound } from 'next/navigation'
 import { HadithBookView } from '@/components/pages/HadithBookView'
 import { fetchHadithSections } from '@/api/hadith'
 import { getHadithCollection } from '@/data/hadithCatalog'
@@ -47,12 +48,11 @@ export default async function HadithBookPage({
 }) {
   const { id } = await params
   const book = getHadithCollection(id)
+  if (!book) notFound()
 
-  const initialByLang = book
-    ? await loadBothLangs((lang) =>
-        fetchHadithSections(book.id, lang).catch(() => null),
-      )
-    : {}
+  const initialByLang = await loadBothLangs((lang) =>
+    fetchHadithSections(book.id, lang).catch(() => null),
+  )
 
   return <HadithBookView initialByLang={initialByLang} />
 }

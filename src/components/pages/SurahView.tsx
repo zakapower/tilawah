@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
 import { prefetchSurah } from '@/api/quran'
@@ -14,9 +14,8 @@ import { parseSurahPathRef } from '@/utils/ayahRef'
 import { CopyAyahButton } from '@/components/CopyAyahButton'
 import { FavoriteButton } from '@/components/FavoriteButton'
 import { ReaderSkeleton } from '@/components/ReaderSkeleton'
-import { useReaderScrollMemory } from '@/hooks/useReaderScrollMemory'
 import { useApp } from '@/context/AppContext'
-import { useQuranAudio } from '@/context/QuranAudioContext'
+import { useQuranAudio, useQuranAudioWord } from '@/context/QuranAudioContext'
 import './Reader.css'
 
 /** Survives SurahView remount when /quran/N:a-b → /quran/N. */
@@ -39,6 +38,130 @@ function mapKaraokeWordIndex(
     Math.max(1, Math.round((qcIndex * displayLen) / qcLen)),
   )
 }
+
+function ActiveAyahArabic({
+  ayahNumber,
+  text,
+  qcWordCount,
+}: {
+  ayahNumber: number
+  text: string
+  qcWordCount: number | undefined
+}) {
+  const activeWordIndex = useQuranAudioWord()
+  const displayWords = useMemo(
+    () => text.trim().split(/\s+/).filter(Boolean),
+    [text],
+  )
+  const activeWord = mapKaraokeWordIndex(
+    activeWordIndex,
+    qcWordCount ?? displayWords.length,
+    displayWords.length,
+  )
+
+  return (
+    <p className="ayah__ar" dir="rtl" lang="ar">
+      {displayWords.map((w, wi) => {
+        const idx = wi + 1
+        const active = activeWord === idx
+        return (
+          <span key={`${ayahNumber}-${idx}`}>
+            {wi > 0 ? ' ' : null}
+            <span
+              className={
+                active ? 'ayah__word ayah__word--active' : 'ayah__word'
+              }
+            >
+              {w}
+            </span>
+          </span>
+        )
+      })}
+    </p>
+  )
+}
+
+const AyahItem = memo(function AyahItem({
+  surahNumber,
+  ayahNumber,
+  arabicText,
+  translationText,
+  isPlaying,
+  isLive,
+  qcWordCount,
+  onPlayAyah,
+  t,
+}: {
+  surahNumber: number
+  ayahNumber: number
+  arabicText: string
+  translationText: string | undefined
+  isPlaying: boolean
+  isLive: boolean
+  qcWordCount: number | undefined
+  onPlayAyah: (surahNumber: number, ayahNumber: number, isLive: boolean) => void
+  t: (ru: string, en: string) => string
+}) {
+  const cls = [
+    'ayah',
+    isPlaying ? 'ayah--playing' : '',
+    isLive ? 'ayah--live' : '',
+  ]
+    .filter(Boolean)
+    .join(' ')
+
+  return (
+    <article className={cls} id={`a${ayahNumber}`}>
+      <div className="ayah__top">
+        <p className="ayah__n">{ayahNumber}</p>
+        <div className="ayah__actions">
+          <button
+            type="button"
+            className={`ayah__play${isPlaying ? ' ayah__play--on' : ''}${
+              isLive ? ' ayah__play--live' : ''
+            }`}
+            onClick={() => onPlayAyah(surahNumber, ayahNumber, isLive)}
+            aria-label={
+              isLive
+                ? t('Пауза', 'Pause')
+                : t(`Слушать аят ${ayahNumber}`, `Play ayah ${ayahNumber}`)
+            }
+            title={isLive ? t('Пауза', 'Pause') : t('Слушать', 'Play')}
+          >
+            {isLive ? (
+              <Pause strokeWidth={2} aria-hidden="true" />
+            ) : (
+              <Play strokeWidth={2} aria-hidden="true" />
+            )}
+          </button>
+          <FavoriteButton
+            kind="ayah"
+            surah={surahNumber}
+            ayah={ayahNumber}
+            snippet={translationText ?? arabicText}
+          />
+          <CopyAyahButton
+            surah={surahNumber}
+            ayah={ayahNumber}
+            translation={translationText ?? ''}
+          />
+        </div>
+      </div>
+      {isPlaying ? (
+        <ActiveAyahArabic
+          ayahNumber={ayahNumber}
+          text={arabicText}
+          qcWordCount={qcWordCount}
+        />
+      ) : (
+        <p className="ayah__ar" dir="rtl" lang="ar">
+          {arabicText}
+        </p>
+      )}
+      <p className="ayah__tr">{translationText}</p>
+    </article>
+  )
+})
 
 function SurahNav({
   n,
@@ -178,9 +301,6 @@ export function SurahView({
     if (Number.isFinite(n) && n >= 1 && n <= 114) warmSurahBothLangs(n)
   }, [initialByLang, n])
 
-  const readerPath =
-    Number.isFinite(n) && n >= 1 && n <= 114 ? `/quran/${n}` : null
-
   useEffect(() => {
     const valid = Number.isFinite(n) && n >= 1 && n <= 114
     const meta = valid ? getSurahMeta(n) : null
@@ -267,8 +387,6 @@ export function SurahView({
     window.scrollTo(0, 0)
   }, [surah, params.ref, urlRange])
 
-  useReaderScrollMemory(readerPath, Boolean(surah), Boolean(urlRange))
-
   useLayoutEffect(() => {
     const pending = pendingShowAllAnchor
     if (!pending || pending.surah !== n || urlRange) return
@@ -289,10 +407,19 @@ export function SurahView({
     router.replace(`/quran/${n}`, { scroll: false })
   }, [n, router, urlRange])
 
-  useEffect(() => {
-    if (!Number.isFinite(n) || n < 1 || n > 114) return
-    audio.ensureWords(n)
-  }, [n, audio.ensureWords])
+  const handlePlayAyah = useCallback(
+    (surahNumber: number, ayahNumber: number, isLive: boolean) => {
+      // Pause only while this ayah is actively playing.
+      // If paused on this ayah (or idle), start/seek via openAndPlay
+      // so karaoke syncs from the ayah start.
+      if (isLive) {
+        audio.togglePause()
+        return
+      }
+      audio.openAndPlay({ surah: surahNumber, ayah: ayahNumber })
+    },
+    [audio.openAndPlay, audio.togglePause],
+  )
 
   const playerOpen = audio.visible && audio.surah === n
   const chapterWords =
@@ -348,110 +475,26 @@ export function SurahView({
 
           <div className="ayah-list">
             {ayahItems.map(({ a, i }) => {
-              const playing =
-                audio.visible &&
-                audio.surah === surah.number &&
-                audio.ayah === a.numberInSurah
-              const ayahLive = playing && audio.playing
-              const displayWords = a.text.trim().split(/\s+/).filter(Boolean)
-              const qcWords = chapterWords?.get(a.numberInSurah)
-              const activeWord = playing
-                ? mapKaraokeWordIndex(
-                    audio.activeWordIndex,
-                    qcWords?.length ?? displayWords.length,
-                    displayWords.length,
-                  )
-                : null
-              const cls = [
-                'ayah',
-                playing ? 'ayah--playing' : '',
-                ayahLive ? 'ayah--live' : '',
-              ]
-                .filter(Boolean)
-                .join(' ')
+              const isPlaying =
+                playerOpen && audio.ayah === a.numberInSurah
+              const isLive = isPlaying && audio.playing
+              const qcWordCount = isPlaying
+                ? chapterWords?.get(a.numberInSurah)?.length
+                : undefined
 
               return (
-                <article
+                <AyahItem
                   key={a.number}
-                  className={cls}
-                  id={`a${a.numberInSurah}`}
-                >
-                  <div className="ayah__top">
-                    <p className="ayah__n">{a.numberInSurah}</p>
-                    <div className="ayah__actions">
-                      <button
-                        type="button"
-                        className={`ayah__play${
-                          playing ? ' ayah__play--on' : ''
-                        }${ayahLive ? ' ayah__play--live' : ''}`}
-                        onClick={() => {
-                          // Pause only while this ayah is actively playing.
-                          // If paused on this ayah (or idle), start/seek via openAndPlay
-                          // so karaoke syncs from the ayah start.
-                          if (ayahLive) {
-                            audio.togglePause()
-                            return
-                          }
-                          audio.openAndPlay({
-                            surah: surah.number,
-                            ayah: a.numberInSurah,
-                          })
-                        }}
-                        aria-label={
-                          ayahLive
-                            ? t('Пауза', 'Pause')
-                            : t(
-                                `Слушать аят ${a.numberInSurah}`,
-                                `Play ayah ${a.numberInSurah}`,
-                              )
-                        }
-                        title={
-                          ayahLive
-                            ? t('Пауза', 'Pause')
-                            : t('Слушать', 'Play')
-                        }
-                      >
-                        {ayahLive ? (
-                          <Pause strokeWidth={2} aria-hidden="true" />
-                        ) : (
-                          <Play strokeWidth={2} aria-hidden="true" />
-                        )}
-                      </button>
-                      <FavoriteButton
-                        kind="ayah"
-                        surah={surah.number}
-                        ayah={a.numberInSurah}
-                        snippet={surah.ayahsTranslation[i]?.text ?? a.text}
-                      />
-                      <CopyAyahButton
-                        surah={surah.number}
-                        ayah={a.numberInSurah}
-                        translation={surah.ayahsTranslation[i]?.text ?? ''}
-                      />
-                    </div>
-                  </div>
-                  <p className="ayah__ar" dir="rtl" lang="ar">
-                    {displayWords.map((w, wi) => {
-                      const idx = wi + 1
-                      const active = activeWord === idx
-                      return (
-                        <span key={`${a.numberInSurah}-${idx}`}>
-                          {wi > 0 ? ' ' : null}
-                          <span
-                            className={
-                              active
-                                ? 'ayah__word ayah__word--active'
-                                : 'ayah__word'
-                            }
-                          >
-                            {w}
-                          </span>
-                        </span>
-                      )
-                    })}
-                  </p>
-                  <p className="ayah__tr">{surah.ayahsTranslation[i]?.text}</p>
-                </article>
+                  surahNumber={surah.number}
+                  ayahNumber={a.numberInSurah}
+                  arabicText={a.text}
+                  translationText={surah.ayahsTranslation[i]?.text}
+                  isPlaying={isPlaying}
+                  isLive={isLive}
+                  qcWordCount={qcWordCount}
+                  onPlayAyah={handlePlayAyah}
+                  t={t}
+                />
               )
             })}
           </div>

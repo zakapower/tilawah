@@ -17,6 +17,7 @@
   margin: 0 -0.75rem 0.55rem;
   background: color-mix(in srgb, var(--line) 80%, transparent);
   overflow: visible;
+  container-type: inline-size;
 }
 
 .quran-player__progress::after {
@@ -35,16 +36,16 @@
   content: '';
   position: absolute;
   top: 50%;
-  left: calc(var(--p, 0) * 100%);
+  left: 0;
   width: 0.55rem;
   height: 0.55rem;
   border-radius: 50%;
   background: var(--accent);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--surface) 85%, transparent);
-  transform: translate(-50%, -50%);
+  transform: translate3d(calc(var(--p, 0) * 100cqi - 50%), -50%, 0);
   pointer-events: none;
   z-index: 1;
-  will-change: left;
+  will-change: transform;
 }
 
 .quran-player--loading .quran-player__row,
@@ -395,10 +396,11 @@
 
 @media (max-width: 720px) {
   .quran-player {
+    bottom: var(--bottom-nav-h);
     padding-left: max(0.65rem, env(safe-area-inset-left, 0px));
     padding-right: max(0.65rem, env(safe-area-inset-right, 0px));
     padding-top: 0;
-    padding-bottom: calc(0.7rem + env(safe-area-inset-bottom, 0px));
+    padding-bottom: 0.65rem;
   }
 
   .quran-player__progress {

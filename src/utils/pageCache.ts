@@ -1,57 +1,116 @@
 /**
- * Site-wide client cache: memory + localStorage.
+ * Site-wide client cache: memory + per-entry localStorage with LRU eviction.
  * Survives navigation and reloads within the same browser.
  */
 
 const mem = new Map<string, unknown>()
-const MAX_KEYS = 192
+const INDEX_KEY = 'tilawah:cache:index'
+const KEY_PREFIX = 'tilawah:cache:'
+const LEGACY_PREFIX = 'tilawah-cache-v4:'
+const MAX_PERSISTED = 28
 
-function storageKey(ns: string) {
-  return `tilawah-cache-v4:${ns}`
+function itemStorageKey(ns: string, key: string) {
+  return `${KEY_PREFIX}${ns}:${key}`
 }
 
 function canUseStorage() {
   return typeof window !== 'undefined' && typeof localStorage !== 'undefined'
 }
 
-function readStore(ns: string): Record<string, unknown> {
-  if (!canUseStorage()) return {}
+function readIndex(): string[] {
+  if (!canUseStorage()) return []
   try {
-    const raw = localStorage.getItem(storageKey(ns))
-    if (!raw) return {}
+    const raw = localStorage.getItem(INDEX_KEY)
+    if (!raw) return []
     const parsed = JSON.parse(raw) as unknown
-    return parsed && typeof parsed === 'object'
-      ? (parsed as Record<string, unknown>)
-      : {}
+    return Array.isArray(parsed)
+      ? parsed.filter((k): k is string => typeof k === 'string')
+      : []
   } catch {
-    return {}
+    return []
   }
 }
 
-function writeStore(ns: string, data: Record<string, unknown>) {
-  if (!canUseStorage()) return
+function writeIndex(index: string[]) {
   try {
-    const keys = Object.keys(data)
-    if (keys.length > MAX_KEYS) {
-      for (const k of keys.slice(0, keys.length - MAX_KEYS)) delete data[k]
-    }
-    localStorage.setItem(storageKey(ns), JSON.stringify(data))
+    localStorage.setItem(INDEX_KEY, JSON.stringify(index))
   } catch {
-    /* quota / private mode — memory cache still works */
+    /* ignore */
   }
+}
+
+function purgeLegacyCache() {
+  try {
+    for (let i = localStorage.length - 1; i >= 0; i -= 1) {
+      const k = localStorage.key(i)
+      if (k?.startsWith(LEGACY_PREFIX)) localStorage.removeItem(k)
+    }
+  } catch {
+    /* ignore */
+  }
+}
+
+function persistItem(storageKey: string, value: unknown) {
+  if (!canUseStorage()) return
+  let payload: string
+  try {
+    payload = JSON.stringify(value)
+  } catch {
+    return
+  }
+
+  const index = readIndex().filter((k) => k !== storageKey)
+
+  let written = false
+  try {
+    localStorage.setItem(storageKey, payload)
+    written = true
+  } catch {
+    // QuotaExceededError: clear any legacy blobs first, then evict oldest entries.
+    purgeLegacyCache()
+    while (index.length > 0 && !written) {
+      const oldest = index.shift()!
+      try {
+        localStorage.removeItem(oldest)
+        localStorage.setItem(storageKey, payload)
+        written = true
+      } catch {
+        /* continue evicting */
+      }
+    }
+  }
+
+  if (!written) {
+    writeIndex(index)
+    return
+  }
+
+  index.push(storageKey)
+  while (index.length > MAX_PERSISTED) {
+    const oldest = index.shift()!
+    try {
+      localStorage.removeItem(oldest)
+    } catch {
+      /* ignore */
+    }
+  }
+  writeIndex(index)
 }
 
 export function cacheGet<T>(ns: string, key: string): T | null {
   const full = `${ns}:${key}`
   if (mem.has(full)) return mem.get(full) as T
 
-  const store = readStore(ns)
-  if (key in store) {
-    const value = store[key] as T
+  if (!canUseStorage()) return null
+  try {
+    const raw = localStorage.getItem(itemStorageKey(ns, key))
+    if (raw == null) return null
+    const value = JSON.parse(raw) as T
     mem.set(full, value)
     return value
+  } catch {
+    return null
   }
-  return null
 }
 
 export function cacheSet<T>(
@@ -63,9 +122,7 @@ export function cacheSet<T>(
   const full = `${ns}:${key}`
   mem.set(full, value)
   if (options?.persist === false) return
-  const store = readStore(ns)
-  store[key] = value as unknown
-  writeStore(ns, store)
+  persistItem(itemStorageKey(ns, key), value)
 }
 
 /** Fire-and-forget warm of a loader; errors ignored. */

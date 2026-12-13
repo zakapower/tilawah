@@ -4,6 +4,12 @@ import { resolveChapterAudioUrl } from '@/api/quranAudio'
 
 export const runtime = 'nodejs'
 
+const NO_STORE = { 'Cache-Control': 'no-store' }
+
+function errorResponse(body: Record<string, unknown>, status: number) {
+  return NextResponse.json(body, { status, headers: NO_STORE })
+}
+
 export async function GET(req: NextRequest) {
   const reciterParam = Number(req.nextUrl.searchParams.get('reciter'))
   const surah = Number(req.nextUrl.searchParams.get('surah'))
@@ -15,14 +21,14 @@ export async function GET(req: NextRequest) {
     surah < 1 ||
     surah > 114
   ) {
-    return NextResponse.json({ error: 'bad params' }, { status: 400 })
+    return errorResponse({ error: 'bad params' }, 400)
   }
 
   let upstream: string
   try {
     upstream = await resolveChapterAudioUrl(reciter.id, surah)
   } catch {
-    return NextResponse.json({ error: 'resolve failed' }, { status: 502 })
+    return errorResponse({ error: 'resolve failed' }, 502)
   }
 
   const range = req.headers.get('range')
@@ -31,12 +37,20 @@ export async function GET(req: NextRequest) {
     const res = await fetch(upstream, {
       headers: range ? { Range: range } : undefined,
       cache: 'no-store',
+      signal: req.signal,
     })
 
+    if (res.status === 416) {
+      const headers = new Headers(NO_STORE)
+      const cr = res.headers.get('Content-Range')
+      if (cr) headers.set('Content-Range', cr)
+      return new NextResponse(null, { status: 416, headers })
+    }
+
     if (!res.ok || !res.body) {
-      return NextResponse.json(
+      return errorResponse(
         { error: 'upstream failed', status: res.status },
-        { status: 502 },
+        502,
       )
     }
 
@@ -54,6 +68,6 @@ export async function GET(req: NextRequest) {
       headers,
     })
   } catch {
-    return NextResponse.json({ error: 'proxy failed' }, { status: 502 })
+    return errorResponse({ error: 'proxy failed' }, 502)
   }
 }

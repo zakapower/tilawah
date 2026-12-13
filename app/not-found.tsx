@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { getRequestLang } from '@/lib/request-lang'
+import '@/components/pages/Reader.css'
 
 export async function generateMetadata(): Promise<Metadata> {
   const lang = await getRequestLang()

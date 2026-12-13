@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import './OverlayScrollbar.css'
 
 const HIDE_DELAY_MS = 900
@@ -18,7 +18,10 @@ export function OverlayScrollbar() {
   const raf = useRef(0)
   const resizeRaf = useRef(0)
   const drag = useRef<{ startY: number; startTop: number } | null>(null)
+  const dragCleanupRef = useRef<(() => void) | null>(null)
   const hovering = useRef(false)
+  const headerHRef = useRef(-1)
+  const lastThumb = useRef({ top: -1, height: -1 })
   const lastSize = useRef({ view: 0, total: 0 })
   const metrics = useRef({
     view: 0,
@@ -28,35 +31,51 @@ export function OverlayScrollbar() {
     track: 0,
   })
 
-  useEffect(() => {
-    const root = document.documentElement
-
-    function applyThumb(top: number, height: number) {
-      const thumb = thumbRef.current
-      if (!thumb) return
-      // Skip no-op style writes (common source of visual flicker).
-      if (
-        thumb.style.top === `${top}px` &&
-        thumb.style.height === `${height}px`
-      ) {
-        return
-      }
-      thumb.style.top = `${top}px`
+  const applyThumb = useCallback((top: number, height: number) => {
+    const thumb = thumbRef.current
+    if (!thumb) return
+    if (lastThumb.current.top !== top) {
+      lastThumb.current.top = top
+      thumb.style.transform = `translate3d(0, ${top}px, 0)`
+    }
+    if (lastThumb.current.height !== height) {
+      lastThumb.current.height = height
       thumb.style.height = `${height}px`
     }
+  }, [])
 
-    function syncHeaderOffset() {
-      const header = document.querySelector('.site-header')
-      const headerH =
-        header instanceof HTMLElement
-          ? Math.round(header.getBoundingClientRect().height)
-          : 0
-      root.style.setProperty('--header-h', `${headerH}px`)
-      return headerH
+  useEffect(() => {
+    // Skip all JS listeners and observers on touch/coarse-pointer devices.
+    if (window.matchMedia('(pointer: coarse)').matches) return
+
+    const root = document.documentElement
+
+    function updateHeaderHeight(height: number) {
+      const rounded = Math.round(height)
+      if (rounded === headerHRef.current) return
+      headerHRef.current = rounded
+      root.style.setProperty('--header-h', `${rounded}px`)
+    }
+
+    const header = document.querySelector('.site-header')
+    if (header instanceof HTMLElement) {
+      updateHeaderHeight(header.getBoundingClientRect().height)
+    } else {
+      updateHeaderHeight(0)
+    }
+
+    function updateThumbPosition() {
+      const { view, total, track, thumbHeight } = metrics.current
+      if (total <= view + 1) return
+      const maxTop = Math.max(0, track - thumbHeight)
+      const top =
+        EDGE + Math.round((root.scrollTop / (total - view)) * maxTop)
+      const clamped = Math.min(EDGE + maxTop, Math.max(EDGE, top))
+      metrics.current.thumbTop = clamped
+      applyThumb(clamped, thumbHeight)
     }
 
     function measure() {
-      const headerH = syncHeaderOffset()
       const view = root.clientHeight
       const total = root.scrollHeight
       const canScroll = total > view + 1
@@ -70,6 +89,7 @@ export function OverlayScrollbar() {
         return
       }
 
+      const headerH = Math.max(0, headerHRef.current)
       const railH =
         railRef.current?.clientHeight || Math.max(0, view - headerH)
       const track = Math.max(0, railH - EDGE * 2)
@@ -107,7 +127,11 @@ export function OverlayScrollbar() {
       if (raf.current) return
       raf.current = window.requestAnimationFrame(() => {
         raf.current = 0
-        measure()
+        if (metrics.current.total <= metrics.current.view + 1) {
+          measure()
+        } else {
+          updateThumbPosition()
+        }
         show()
       })
     }
@@ -136,62 +160,97 @@ export function OverlayScrollbar() {
     const ro = new ResizeObserver(onResize)
     ro.observe(document.documentElement)
 
+    let headerRo: ResizeObserver | null = null
+    if (header instanceof HTMLElement) {
+      headerRo = new ResizeObserver((entries) => {
+        const entry = entries[0]
+        if (!entry) return
+        const h = entry.borderBoxSize?.[0]?.blockSize ?? entry.contentRect.height
+        updateHeaderHeight(h)
+        onResize()
+      })
+      headerRo.observe(header)
+    }
+
     return () => {
       window.removeEventListener('scroll', onScroll)
       window.removeEventListener('resize', onResize)
       ro.disconnect()
+      headerRo?.disconnect()
+      dragCleanupRef.current?.()
+      dragCleanupRef.current = null
+      drag.current = null
+      document.body.classList.remove('is-overlay-dragging')
       window.cancelAnimationFrame(raf.current)
       window.cancelAnimationFrame(resizeRaf.current)
       window.clearTimeout(hideTimer.current)
     }
-  }, [])
+  }, [applyThumb])
 
   useEffect(() => {
     if (!needed) return
-    const root = document.documentElement
-    const thumb = thumbRef.current
-    if (thumb) {
-      thumb.style.top = `${metrics.current.thumbTop}px`
-      thumb.style.height = `${metrics.current.thumbHeight}px`
-    }
+    lastThumb.current = { top: -1, height: -1 }
+    applyThumb(metrics.current.thumbTop, metrics.current.thumbHeight)
+  }, [needed, applyThumb])
 
-    function onMove(e: PointerEvent) {
-      if (!drag.current) return
-      const { view, total, thumbHeight, track } = metrics.current
-      const maxTop = Math.max(0, track - thumbHeight)
-      const nextTop = Math.min(
-        EDGE + maxTop,
-        Math.max(
-          EDGE,
-          drag.current.startTop + (e.clientY - drag.current.startY),
-        ),
-      )
-      metrics.current.thumbTop = nextTop
-      if (thumbRef.current) thumbRef.current.style.top = `${nextTop}px`
-      const maxScroll = total - view
-      root.scrollTop =
-        maxTop === 0 ? 0 : ((nextTop - EDGE) / maxTop) * maxScroll
-    }
+  const startDrag = useCallback(
+    (e: React.PointerEvent<HTMLButtonElement>) => {
+      e.preventDefault()
+      dragCleanupRef.current?.()
 
-    function onUp() {
-      if (!drag.current) return
-      drag.current = null
-      document.body.classList.remove('is-overlay-dragging')
+      const root = document.documentElement
+      drag.current = {
+        startY: e.clientY,
+        startTop: metrics.current.thumbTop,
+      }
+      document.body.classList.add('is-overlay-dragging')
+      setActive(true)
       window.clearTimeout(hideTimer.current)
-      hideTimer.current = window.setTimeout(() => {
-        if (!hovering.current) setActive(false)
-      }, HIDE_DELAY_MS)
-    }
+      e.currentTarget.setPointerCapture(e.pointerId)
 
-    window.addEventListener('pointermove', onMove)
-    window.addEventListener('pointerup', onUp)
-    window.addEventListener('pointercancel', onUp)
-    return () => {
-      window.removeEventListener('pointermove', onMove)
-      window.removeEventListener('pointerup', onUp)
-      window.removeEventListener('pointercancel', onUp)
-    }
-  }, [needed])
+      const onMove = (ev: PointerEvent) => {
+        if (!drag.current) return
+        const { view, total, thumbHeight, track } = metrics.current
+        const maxTop = Math.max(0, track - thumbHeight)
+        const nextTop = Math.min(
+          EDGE + maxTop,
+          Math.max(
+            EDGE,
+            drag.current.startTop + (ev.clientY - drag.current.startY),
+          ),
+        )
+        metrics.current.thumbTop = nextTop
+        applyThumb(nextTop, thumbHeight)
+        const maxScroll = total - view
+        root.scrollTop =
+          maxTop === 0 ? 0 : ((nextTop - EDGE) / maxTop) * maxScroll
+      }
+
+      const cleanup = () => {
+        window.removeEventListener('pointermove', onMove)
+        window.removeEventListener('pointerup', onUp)
+        window.removeEventListener('pointercancel', onUp)
+        dragCleanupRef.current = null
+      }
+
+      const onUp = () => {
+        cleanup()
+        if (!drag.current) return
+        drag.current = null
+        document.body.classList.remove('is-overlay-dragging')
+        window.clearTimeout(hideTimer.current)
+        hideTimer.current = window.setTimeout(() => {
+          if (!hovering.current) setActive(false)
+        }, HIDE_DELAY_MS)
+      }
+
+      window.addEventListener('pointermove', onMove)
+      window.addEventListener('pointerup', onUp)
+      window.addEventListener('pointercancel', onUp)
+      dragCleanupRef.current = cleanup
+    },
+    [applyThumb],
+  )
 
   if (!needed) return null
 
@@ -221,17 +280,7 @@ export function OverlayScrollbar() {
         type="button"
         className="overlay-scrollbar__thumb"
         tabIndex={-1}
-        onPointerDown={(e) => {
-          e.preventDefault()
-          drag.current = {
-            startY: e.clientY,
-            startTop: metrics.current.thumbTop,
-          }
-          document.body.classList.add('is-overlay-dragging')
-          setActive(true)
-          window.clearTimeout(hideTimer.current)
-          e.currentTarget.setPointerCapture(e.pointerId)
-        }}
+        onPointerDown={startDrag}
       />
     </div>
   )

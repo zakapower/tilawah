@@ -191,24 +191,4 @@ export function toggleHadithFavorite(opts: {
   return i < 0
 }
 
-export function removeAyahFavorite(surah: number, ayah: number) {
-  if (!isAyahFavorite(surah, ayah)) return
-  toggleAyahFavorite({ surah, ayah, snippet: '' })
-}
-
-export function removeHadithFavorite(
-  bookId: string,
-  sectionId: string,
-  number: number,
-) {
-  if (!isHadithFavorite(bookId, sectionId, number)) return
-  toggleHadithFavorite({
-    bookId,
-    sectionId,
-    number,
-    bookTitle: '',
-    snippet: '',
-  })
-}
-
 export { ayahKey, hadithKey }

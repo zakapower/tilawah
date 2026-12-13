@@ -5,6 +5,7 @@
   --max: 45rem;
   --gutter: 0.65rem;
   --header-h: calc(1.5rem + 2.35rem + 1px);
+  --bottom-nav-h: 0px;
   --reader-ar-scale: 1;
   --reader-tr-scale: 1;
   /* Высота бара + воздух над ним — одинаковый визуальный зазор на всех ширинах */
@@ -83,7 +84,14 @@ body {
   font-size: 17px;
   line-height: 1.55;
   color: var(--ink);
-  background: var(--bg);
+  background:
+    radial-gradient(
+      80% 50% at 100% 0%,
+      color-mix(in srgb, var(--wash) 70%, transparent),
+      transparent 60%
+    )
+    no-repeat,
+    var(--bg);
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: color-mix(in srgb, var(--accent) 18%, transparent);
 }
@@ -108,7 +116,18 @@ a:focus-visible,
 button:focus-visible,
 input:focus-visible {
   outline: 2px solid var(--accent);
-  outline-offset: 2px;
+  outline-offset: 3px;
+}
+
+@media (max-width: 720px) {
+  :root {
+    --gutter: 0.9rem;
+    --bottom-nav-h: calc(3.85rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  main {
+    padding-bottom: var(--bottom-nav-h);
+  }
 }
 
 /* На таче :hover залипает — любые hover-эффекты только у мыши */
@@ -243,4 +262,15 @@ html.theme-changing *:not(.ctrl__face),
 html.theme-changing *:not(.ctrl__face)::before,
 html.theme-changing *:not(.ctrl__face)::after {
   transition: none !important;
+}
+
+@keyframes in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }

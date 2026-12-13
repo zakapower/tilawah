@@ -1,6 +1,5 @@
 const PREFIX = 'tilawah:scroll:'
 const RESTORE = 'tilawah:restore:'
-const ANCHOR = 'tilawah:anchor:'
 const LAST_SURAH = 'tilawah:lastSurah'
 const LAST_HADITH = 'tilawah:lastHadith'
 
@@ -103,24 +102,6 @@ export function consumeListRestore(path: string) {
   }
 }
 
-export function saveReaderAnchor(path: string, anchorId: string) {
-  if (!anchorId) return
-  try {
-    sessionStorage.setItem(ANCHOR + path, anchorId)
-    sessionStorage.setItem(PREFIX + path, String(Math.round(window.scrollY)))
-  } catch {
-    /* ignore */
-  }
-}
-
-export function peekReaderAnchor(path: string) {
-  try {
-    return sessionStorage.getItem(ANCHOR + path)
-  } catch {
-    return null
-  }
-}
-
 export function restoreListScroll(path: string, anchorId?: string | null) {
   const y = peekListScroll(path)
 
@@ -142,74 +123,6 @@ export function restoreListScroll(path: string, anchorId?: string | null) {
         el.scrollIntoView({ block: 'center', behavior: 'auto' })
         return true
       }
-    }
-    return false
-  }
-
-  if (apply()) return () => {}
-
-  let cancelled = false
-  let attempts = 0
-  const tick = () => {
-    if (cancelled) return
-    attempts += 1
-    if (apply() || attempts >= 100) return
-    window.setTimeout(tick, 32)
-  }
-  requestAnimationFrame(() => requestAnimationFrame(tick))
-
-  return () => {
-    cancelled = true
-  }
-}
-
-/** Аят/хадис, который сейчас на «линии чтения». */
-export function findReadingAnchorId(selector = '.ayah-list .ayah[id]') {
-  const nodes = document.querySelectorAll(selector)
-  if (!nodes.length) return null
-  const marker = Math.min(160, window.innerHeight * 0.22)
-  let fallback: string | null = null
-  let fallbackDist = Infinity
-
-  for (const node of nodes) {
-    const el = node as HTMLElement
-    const rect = el.getBoundingClientRect()
-    if (rect.bottom <= 0 || rect.top >= window.innerHeight) continue
-    if (rect.top <= marker && rect.bottom > marker) return el.id
-    const dist = Math.abs(rect.top - marker)
-    if (rect.top <= marker && dist < fallbackDist) {
-      fallbackDist = dist
-      fallback = el.id
-    }
-  }
-
-  if (fallback) return fallback
-  const first = nodes[0] as HTMLElement
-  const last = nodes[nodes.length - 1] as HTMLElement
-  if (first.getBoundingClientRect().top > marker) return first.id
-  return last.id
-}
-
-export function restoreReaderAnchor(path: string) {
-  const anchorId = peekReaderAnchor(path)
-  const y = peekListScroll(path)
-  if (!anchorId && y <= 0) return () => {}
-
-  const apply = () => {
-    if (anchorId) {
-      const el = document.getElementById(anchorId)
-      if (el) {
-        el.scrollIntoView({ block: 'start', behavior: 'auto' })
-        window.scrollBy(0, -72)
-        return true
-      }
-    }
-    if (y > 0) {
-      window.scrollTo(0, y)
-      return (
-        Math.abs(window.scrollY - y) <= 2 ||
-        document.documentElement.scrollHeight - window.innerHeight >= y - 2
-      )
     }
     return false
   }

@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
 import { HadithSectionView } from '@/components/pages/HadithSectionView'
 import { fetchHadithSection, fetchHadithSections } from '@/api/hadith'
@@ -58,8 +59,9 @@ export default async function HadithSectionPage({
 }) {
   const { id, sectionId: sectionRaw } = await params
   const pathRef = parseHadithSectionPathRef(sectionRaw)
-  const sectionId = pathRef?.sectionId ?? sectionRaw
   const book = getHadithCollection(id)
+  if (!book || !pathRef) notFound()
+  const sectionId = pathRef.sectionId
 
   type Pack = {
     sections: Awaited<ReturnType<typeof fetchHadithSections>>
@@ -67,22 +69,31 @@ export default async function HadithSectionPage({
     title: string
   }
 
-  const initialByLang = book
-    ? await loadBothLangs(async (lang): Promise<Pack | null> => {
-        try {
-          const sections = await fetchHadithSections(book.id, lang)
-          const sec = sections.find((s) => s.id === sectionId)
-          const base = {
-            sections,
-            title: sec?.name ?? sectionId,
-          }
-          const hadiths = await fetchHadithSection(book.id, sectionId, lang)
-          return { ...base, hadiths }
-        } catch {
-          return null
-        }
-      })
-    : {}
+  const initialByLang = await loadBothLangs(async (lang): Promise<Pack | null> => {
+    try {
+      const sections = await fetchHadithSections(book.id, lang)
+      const sec = sections.find((s) => s.id === sectionId)
+      if (sections.length > 0 && !sec) return { sections, title: '' }
+      const base = {
+        sections,
+        title: sec?.name ?? sectionId,
+      }
+      const hadiths = await fetchHadithSection(book.id, sectionId, lang)
+      return { ...base, hadiths }
+    } catch {
+      return null
+    }
+  })
+
+  const loadedSections =
+    initialByLang.ru?.sections ?? initialByLang.en?.sections
+  if (
+    loadedSections &&
+    loadedSections.length > 0 &&
+    !loadedSections.some((s) => s.id === sectionId)
+  ) {
+    notFound()
+  }
 
   return (
     <Suspense fallback={null}>

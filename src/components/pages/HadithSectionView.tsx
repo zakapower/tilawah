@@ -11,7 +11,6 @@ import { pageTitle } from '@/lib/site'
 import { CopyQuoteButton } from '@/components/CopyQuoteButton'
 import { FavoriteButton } from '@/components/FavoriteButton'
 import { ReaderSkeleton } from '@/components/ReaderSkeleton'
-import { useReaderScrollMemory } from '@/hooks/useReaderScrollMemory'
 import { parseHadithParam, parseHadithSectionPathRef } from '@/utils/hadithRef'
 import { splitHadithLead } from '@/utils/hadithText'
 import { useApp } from '@/context/AppContext'
@@ -261,8 +260,6 @@ export function HadithSectionView({
   const [error, setError] = useState<string | null>(() =>
     book && sectionId ? null : 'missing',
   )
-  const readerPath =
-    book && sectionId ? `/hadith/${book.id}/${sectionId}` : null
 
   const highlight = useMemo(() => {
     const n = pathHadith ?? parseHadithParam(searchParams.get('h'))
@@ -406,8 +403,6 @@ export function HadithSectionView({
     }, 80)
     return () => window.clearTimeout(id)
   }, [hadiths, highlight, book])
-
-  useReaderScrollMemory(readerPath, Boolean(hadiths), Boolean(highlight))
 
   if (!book || error === 'missing') {
     return (

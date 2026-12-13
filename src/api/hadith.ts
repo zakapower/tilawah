@@ -1,5 +1,5 @@
 import type { HadithCollectionMeta, HadithItem, HadithSectionMeta, Lang } from '../data/types'
-import { getHadithCollection, hadithCollections } from '../data/hadithCatalog'
+import { getHadithCollection } from '../data/hadithCatalog'
 import { getHadithSectionsStatic } from '../data/hadithSectionsMeta'
 import { sectionNameRu } from '../data/hadithSectionsRu'
 import { cacheGet, cacheSet } from '../utils/pageCache'
@@ -213,18 +213,6 @@ function warmHadithSection(
   warmHadithTask(() => fetchHadithSection(bookId, sectionId, lang), priority)
 }
 
-function warmHadithSectionPair(
-  bookId: string,
-  sectionId: string,
-  lang: Lang,
-  options?: { priority?: boolean },
-) {
-  const other: Lang = lang === 'ru' ? 'en' : 'ru'
-  const priority = options?.priority ?? false
-  warmHadithSection(bookId, sectionId, lang, priority)
-  warmHadithSection(bookId, sectionId, other, priority)
-}
-
 export async function fetchHadithSection(
   bookId: string,
   sectionId: string,
@@ -331,7 +319,7 @@ export function warmHadithSectionBothLangs(bookId: string, sectionId: string) {
   warmHadithSection(bookId, sectionId, 'ru')
 }
 
-/** Prefetch adjacent hadith chapters in both languages (fast nav / lang switch). */
+/** Prefetch adjacent hadith chapters in the active language. */
 export function prefetchNearbyHadithSections(
   bookId: string,
   sectionId: string,
@@ -340,99 +328,22 @@ export function prefetchNearbyHadithSections(
 ) {
   const idx = sectionIds.indexOf(sectionId)
   if (idx < 0) return
-  const neighbors = sectionIds.slice(Math.max(0, idx - 2), idx + 3)
-  for (const id of neighbors) {
-    if (id === sectionId) continue
-    warmHadithSectionPair(bookId, id, lang)
-  }
-}
-
-let catalogWarmStarted = false
-
-/** Seed caches for all collections on the hadith list page. */
-export function warmHadithCatalog() {
-  if (catalogWarmStarted) return
-  catalogWarmStarted = true
-  for (const book of hadithCollections) {
-    warmHadithTask(() => fetchHadithSections(book.id, 'ru'))
-    warmHadithTask(() => fetchHadithSections(book.id, 'en'))
-    const sections = getHadithSectionsStatic(book.apiBook)
-    const firstId = sections?.[0]?.id
-    if (firstId) warmHadithSectionPair(book.id, firstId, 'ru')
+  if (idx > 0) warmHadithSection(bookId, sectionIds[idx - 1], lang)
+  if (idx + 1 < sectionIds.length) {
+    warmHadithSection(bookId, sectionIds[idx + 1], lang)
   }
 }
 
 /** Prefetch chapter list for a collection. */
 export function prefetchHadithBook(bookId: string, lang: Lang) {
   warmHadithTask(() => fetchHadithSections(bookId, lang))
-  const other: Lang = lang === 'ru' ? 'en' : 'ru'
-  warmHadithTask(() => fetchHadithSections(bookId, other))
-  const col = getHadithCollection(bookId)
-  if (!col) return
-  const sections = getHadithSectionsStatic(col.apiBook)
-  const firstId = sections?.[0]?.id
-  if (firstId) warmHadithSectionPair(bookId, firstId, lang)
 }
 
-/** Prefetch a single chapter's hadiths. */
+/** Prefetch a single chapter's hadiths in the active language. */
 export function prefetchHadithSection(
   bookId: string,
   sectionId: string,
   lang: Lang,
 ) {
-  warmHadithTask(() => fetchHadithSections(bookId, lang))
-  warmHadithTask(() => fetchHadithSections(bookId, lang === 'ru' ? 'en' : 'ru'))
-  warmHadithSectionPair(bookId, sectionId, lang, { priority: true })
-}
-
-/** Prefetch the first few chapters after opening a book. */
-export function prefetchHadithBookSections(
-  bookId: string,
-  lang: Lang,
-  sectionIds: string[],
-  count = 14,
-) {
-  for (const id of sectionIds.slice(0, count)) {
-    warmHadithSectionPair(bookId, id, lang)
-  }
-}
-
-/**
- * Idle batch: warm a bounded set of CDN sections (focus chapter first).
- * Avoid stampeding all ~100 Bukhari chapters at once.
- */
-export function warmHadithBookSectionsIdle(
-  bookId: string,
-  lang: Lang,
-  sectionIds: string[],
-  options?: { focusId?: string | null; max?: number },
-) {
-  const max = options?.max ?? 14
-  const focusId = options?.focusId ?? null
-  const ordered: string[] = []
-  const seen = new Set<string>()
-  const push = (id: string | undefined) => {
-    if (!id || seen.has(id)) return
-    seen.add(id)
-    ordered.push(id)
-  }
-
-  if (focusId) {
-    const idx = sectionIds.indexOf(focusId)
-    if (idx >= 0) {
-      for (let d = 0; d < sectionIds.length; d += 1) {
-        if (idx - d >= 0) push(sectionIds[idx - d])
-        if (d > 0 && idx + d < sectionIds.length) push(sectionIds[idx + d])
-      }
-    }
-  }
-  for (const id of sectionIds) push(id)
-
-  let queued = 0
-  for (const id of ordered) {
-    if (queued >= max) break
-    if (sectionCached(bookId, id, lang)) continue
-    warmHadithSectionPair(bookId, id, lang)
-    queued += 1
-  }
+  warmHadithSection(bookId, sectionId, lang, true)
 }

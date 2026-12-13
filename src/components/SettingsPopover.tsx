@@ -26,6 +26,7 @@ export function SettingsPopover({
   } = useApp()
   const [open, setOpen] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
+  const panelId = useId()
   const titleId = useId()
 
   useEffect(() => {
@@ -61,7 +62,7 @@ export function SettingsPopover({
           onClick={() => setOpen((v) => !v)}
           aria-expanded={open}
           aria-haspopup="dialog"
-          aria-controls={open ? titleId : undefined}
+          aria-controls={open ? panelId : undefined}
         >
           <Settings
             className="site-menu__action-icon"
@@ -77,7 +78,7 @@ export function SettingsPopover({
           onClick={() => setOpen((v) => !v)}
           aria-expanded={open}
           aria-haspopup="dialog"
-          aria-controls={open ? titleId : undefined}
+          aria-controls={open ? panelId : undefined}
           aria-label={t('Настройки', 'Settings')}
           title={t('Настройки', 'Settings')}
         >
@@ -89,6 +90,7 @@ export function SettingsPopover({
 
       {open && (
         <div
+          id={panelId}
           className="settings__panel"
           role="dialog"
           aria-modal="false"

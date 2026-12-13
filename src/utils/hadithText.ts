@@ -89,6 +89,45 @@ const LEAD_MAX = 450
 const RU_OPENER =
   '(?:сообща(?:ет|ют|ется)|переда(?:е|ё)тся|передают|передано|передается|повествуется|рассказано|было\\s+передано|рассказыва(?:ет|ют|ется))'
 
+const RE_RU_SPEECH_COLON_END = new RegExp(`${RU_SPEECH}\\s*:?\\s*$`, 'i')
+const RE_RU_SPEECH_END = new RegExp(`${RU_SPEECH}\\s*$`, 'i')
+const RE_QUOTE_START_HEAD = new RegExp(`^${QUOTE_START}`)
+const RE_QUOTE_START_ANY = new RegExp(QUOTE_START)
+const RE_SPEECH_QUOTE = new RegExp(`${RU_SPEECH}\\s*:\\s*(${QUOTE_START})`, 'iu')
+
+const RE_EN_THAT_PATTERNS = [
+  /^((?:it (?:is|was) )?(?:narrated|reported) on the authority of[\s\S]{3,200}?)\s+that\s+/i,
+  /^((?:it was )?narrated from[\s\S]{3,200}?)\s+that\s+/i,
+  /^((?:it was )?narrated that[\s\S]{3,160}?)\s+(?=["“«—–])/i,
+  /^((?:it was )?narrated[\s\S]{8,220}?)\s+that\s+/i,
+]
+
+const RE_RU_COMMA_CHTO_PATTERNS = [
+  new RegExp(
+    `^((?:${RU_OPENER})\\s+от[^:]{3,280}?,\\s*что)\\s*([\\s\\S]+)$`,
+    'iu',
+  ),
+  new RegExp(
+    `^((?:${RU_OPENER})(?:,\\s*от|\\s+от|\\s+со\\s+слов|\\s*)[^:]{3,320}?,\\s*что)\\s*([\\s\\S]+)$`,
+    'iu',
+  ),
+  new RegExp(
+    `^((?:${RU_OPENER})\\s+со\\s+слов[^:]{3,400}?,\\s*что)\\s*([\\s\\S]+)$`,
+    'iu',
+  ),
+  new RegExp(`^((?:${RU_OPENER})\\s+что)\\s*([\\s\\S]+)$`, 'iu'),
+  new RegExp(`^((?:${RU_OPENER}),\\s*что)\\s*([\\s\\S]+)$`, 'iu'),
+]
+
+const RE_RU_PEREDAL_CHTO_PATTERNS = [
+  /^(.{3,280}?\s+(?:передал(?:а|и)?|передавал(?:а|и)?|сообщил(?:а|и)?|рассказал(?:а|и)?)),\s*что\s*([\s\S]+)$/iu,
+  /^(.{10,280}?,\s*(?:передал(?:а|и)?|передавал(?:а|и)?|сообщил(?:а|и)?|рассказал(?:а|и)?)),\s*что\s*([\s\S]+)$/iu,
+  /^(.{10,320}?передавал(?:а|и)?\s+со\s+слов[^:]{3,220}?,\s*что)\s*([\s\S]+)$/iu,
+  /^((?:рассказывал(?:а|и)?|рассказал(?:а|и)?)\s+[^:]{3,280}?)(?::|,\s*что)\s*([\s\S]+)$/iu,
+  /^((?:от)\s+[^:]{3,220}?,\s*(?:передавш(?:его|ая|ий|ем)|со\s+слов)[^:]{0,160}?,\s*что)\s*([\s\S]+)$/iu,
+  /^((?:от)\s+[^:]{3,220}?)\s+(?:приводится|переда(?:е|ё)тся)\s+([\s\S]+)$/iu,
+]
+
 function looksLikeIsnadLead(lead: string): boolean {
   const t = foldRuYo(lead.trim())
   if (t.length < 6 || t.length > LEAD_MAX) return false
@@ -115,7 +154,7 @@ function looksLikeIsnadLead(lead: string): boolean {
     /,\s*(?:передал(?:а|и)?|передавал(?:а|и)?|сообщил(?:а|и)?|рассказал(?:а|и)?)\s*$/i.test(t) ||
     /narrat/i.test(t) ||
     /\breported\b/i.test(t) ||
-    new RegExp(`${RU_SPEECH}\\s*:?\\s*$`, 'i').test(t) ||
+    RE_RU_SPEECH_COLON_END.test(t) ||
     /(?:о том,|,\s*)что\s*$/i.test(t) ||
     /\b(said|asked|reported|narrated)\s*:?\s*$/i.test(t)
   )
@@ -169,7 +208,7 @@ function splitAtFirstColon(text: string): { lead: string; body: string } | null 
   }
 
   // Usual case: "…: «матн»" / "…: — матн" / "Narrated X: matn"
-  if (new RegExp(`^${QUOTE_START}`).test(body)) {
+  if (RE_QUOTE_START_HEAD.test(body)) {
     return splitAt(lead, body)
   }
 
@@ -194,7 +233,7 @@ function splitAtFirstColon(text: string): { lead: string; body: string } | null 
   }
 
   // "Имя сказал:" / "Name said:"
-  if (new RegExp(`${RU_SPEECH}\\s*$`, 'i').test(leadFold) || /\b(?:said|asked)\s*$/i.test(leadFold)) {
+  if (RE_RU_SPEECH_END.test(leadFold) || /\b(?:said|asked)\s*$/i.test(leadFold)) {
     return splitAt(lead, body)
   }
 
@@ -209,11 +248,10 @@ function splitAtFirstSpeechQuote(
   text: string,
 ): { lead: string; body: string } | null {
   const window = text.slice(0, LEAD_WINDOW)
-  const re = new RegExp(`${RU_SPEECH}\\s*:\\s*(${QUOTE_START})`, 'iu')
-  const m = re.exec(window)
+  const m = RE_SPEECH_QUOTE.exec(window)
   if (!m || m.index == null) return null
 
-  const quoteInMatch = m[0].search(new RegExp(QUOTE_START))
+  const quoteInMatch = m[0].search(RE_QUOTE_START_ANY)
   if (quoteInMatch < 0) return null
   const quoteAt = m.index + quoteInMatch
   const lead = text.slice(0, quoteAt).replace(/\s*$/, '')
@@ -267,13 +305,7 @@ function splitAtRuOtomChto(text: string): { lead: string; body: string } | null 
 
 /** EN: "It was narrated from X that …" / "on the authority of X that …" */
 function splitAtEnThat(text: string): { lead: string; body: string } | null {
-  const patterns = [
-    /^((?:it (?:is|was) )?(?:narrated|reported) on the authority of[\s\S]{3,200}?)\s+that\s+/i,
-    /^((?:it was )?narrated from[\s\S]{3,200}?)\s+that\s+/i,
-    /^((?:it was )?narrated that[\s\S]{3,160}?)\s+(?=["“«—–])/i,
-    /^((?:it was )?narrated[\s\S]{8,220}?)\s+that\s+/i,
-  ]
-  for (const re of patterns) {
+  for (const re of RE_EN_THAT_PATTERNS) {
     const m = text.match(re)
     if (!m) continue
     const lead = m[1]
@@ -310,24 +342,7 @@ function splitAtRuCommaChto(
   cleaned: string,
   folded: string,
 ): { lead: string; body: string } | null {
-  const patterns = [
-    new RegExp(
-      `^((?:${RU_OPENER})\\s+от[^:]{3,280}?,\\s*что)\\s*([\\s\\S]+)$`,
-      'iu',
-    ),
-    new RegExp(
-      `^((?:${RU_OPENER})(?:,\\s*от|\\s+от|\\s+со\\s+слов|\\s*)[^:]{3,320}?,\\s*что)\\s*([\\s\\S]+)$`,
-      'iu',
-    ),
-    new RegExp(
-      `^((?:${RU_OPENER})\\s+со\\s+слов[^:]{3,400}?,\\s*что)\\s*([\\s\\S]+)$`,
-      'iu',
-    ),
-    new RegExp(`^((?:${RU_OPENER})\\s+что)\\s*([\\s\\S]+)$`, 'iu'),
-    new RegExp(`^((?:${RU_OPENER}),\\s*что)\\s*([\\s\\S]+)$`, 'iu'),
-  ]
-
-  for (const re of patterns) {
+  for (const re of RE_RU_COMMA_CHTO_PATTERNS) {
     const m = folded.match(re)
     if (!m || m[2].trim().length < 8) continue
     const gap = m[0].length - m[1].length - m[2].length
@@ -343,16 +358,7 @@ function splitAtRuPeredalChto(
   cleaned: string,
   folded: string,
 ): { lead: string; body: string } | null {
-  const patterns = [
-    /^(.{3,280}?\s+(?:передал(?:а|и)?|передавал(?:а|и)?|сообщил(?:а|и)?|рассказал(?:а|и)?)),\s*что\s*([\s\S]+)$/iu,
-    /^(.{10,280}?,\s*(?:передал(?:а|и)?|передавал(?:а|и)?|сообщил(?:а|и)?|рассказал(?:а|и)?)),\s*что\s*([\s\S]+)$/iu,
-    /^(.{10,320}?передавал(?:а|и)?\s+со\s+слов[^:]{3,220}?,\s*что)\s*([\s\S]+)$/iu,
-    /^((?:рассказывал(?:а|и)?|рассказал(?:а|и)?)\s+[^:]{3,280}?)(?::|,\s*что)\s*([\s\S]+)$/iu,
-    /^((?:от)\s+[^:]{3,220}?,\s*(?:передавш(?:его|ая|ий|ем)|со\s+слов)[^:]{0,160}?,\s*что)\s*([\s\S]+)$/iu,
-    /^((?:от)\s+[^:]{3,220}?)\s+(?:приводится|переда(?:е|ё)тся)\s+([\s\S]+)$/iu,
-  ]
-
-  for (const re of patterns) {
+  for (const re of RE_RU_PEREDAL_CHTO_PATTERNS) {
     const m = folded.match(re)
     if (!m || m[2].trim().length < 8) continue
     const gap = m[0].length - m[1].length - m[2].length

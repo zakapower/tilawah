@@ -32,7 +32,12 @@ export function parseAyahRef(input: string): AyahRef | null {
 
 /** Разбор сегмента пути: «23», «23:2», «23:2-6». */
 export function parseSurahPathRef(input: string): SurahPathRef | null {
-  const raw = decodeURIComponent(input.trim())
+  let raw: string
+  try {
+    raw = decodeURIComponent(input.trim())
+  } catch {
+    return null
+  }
   const onlySurah = raw.match(/^(\d{1,3})$/)
   if (onlySurah) {
     const surah = Number(onlySurah[1])

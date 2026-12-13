@@ -2,7 +2,7 @@ import type { SurahMeta } from '@/data/types'
 import { surahMeaningRu, surahTitleRu } from '@/data/surahNamesRu'
 
 const SURAH_PREFIX_RE =
-  /^(?:аль|al|ан|an|ар|ar|ас|as|ат|at|аш|ash|аз|az|ад|ad|аб|ab)[\s-]+/i
+  /^(?:аль|al|ан|an|ар|ar|ас|as|ат|at|аш|ash|аз|az|ад|ad|аб|ab)[\s-–—]+/i
 
 function foldSurahText(value: string) {
   return value
@@ -13,7 +13,7 @@ function foldSurahText(value: string) {
 }
 
 function stripSurahPrefixes(value: string) {
-  let next = value
+  let next = value.trim()
   while (SURAH_PREFIX_RE.test(next)) {
     next = next.replace(SURAH_PREFIX_RE, '')
   }
@@ -35,7 +35,8 @@ function surahNeedles(s: SurahMeta) {
     const base = foldSurahText(part)
     if (!base) continue
     folded.add(base)
-    folded.add(stripSurahPrefixes(base))
+    const stripped = foldSurahText(stripSurahPrefixes(part))
+    if (stripped) folded.add(stripped)
   }
   return [...folded]
 }
@@ -45,8 +46,7 @@ function surahMatchesQuery(s: SurahMeta, query: string) {
   if (!q) return true
 
   const foldedQuery = foldSurahText(q)
-  const strippedQuery = stripSurahPrefixes(foldedQuery)
-  const lowerQuery = q.toLowerCase()
+  const strippedQuery = foldSurahText(stripSurahPrefixes(q))
 
   return surahNeedles(s).some((needle) => {
     if (needle.includes(foldedQuery) || foldedQuery.includes(needle)) return true

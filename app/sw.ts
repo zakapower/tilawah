@@ -32,7 +32,7 @@ const audioCache: RuntimeCaching = {
     plugins: [
       new CacheableResponsePlugin({ statuses: [200] }),
       new ExpirationPlugin({
-        maxEntries: 32,
+        maxEntries: 6,
         purgeOnQuotaError: true,
       }),
     ],
