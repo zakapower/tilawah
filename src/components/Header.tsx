@@ -6,12 +6,14 @@ import { usePathname, useRouter } from 'next/navigation'
 import { SiGithub } from '@icons-pack/react-simple-icons'
 import { BookOpen, Bookmark, Home, Info, Menu, Moon, ScrollText, Sun, X } from 'lucide-react'
 import { useApp } from '../context/AppContext'
+import { useSwipeNav } from '../hooks/useSwipeNav'
 import { SettingsPopover } from './SettingsPopover'
 import './Header.css'
 
 const GITHUB_URL = 'https://github.com/zakapower/tilawah'
 
 const MAIN_ROUTES = ['/', '/quran', '/hadith', '/about', '/favorites'] as const
+const SWIPE_ROUTES = ['/', '/quran', '/hadith', '/about'] as const
 
 export function Header() {
   const { lang, theme, themeReady, toggleLang, toggleTheme, t } = useApp()
@@ -19,6 +21,8 @@ export function Header() {
   const router = useRouter()
   const [menuOpen, setMenuOpen] = useState(false)
   const menuId = useId()
+
+  useSwipeNav(SWIPE_ROUTES)
 
   function isNavActive(href: string, end = false) {
     return end
