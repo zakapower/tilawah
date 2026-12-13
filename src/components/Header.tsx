@@ -1,19 +1,37 @@
 'use client'
 
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useMemo, useState, type MouseEvent } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { SiGithub } from '@icons-pack/react-simple-icons'
-import { BookOpen, Bookmark, Home, Info, Menu, Moon, ScrollText, Sun, X } from 'lucide-react'
+import {
+  BookOpen,
+  Bookmark,
+  ChevronLeft,
+  ChevronRight,
+  Home,
+  Info,
+  Menu,
+  Moon,
+  ScrollText,
+  Sun,
+  X,
+} from 'lucide-react'
 import { useApp } from '../context/AppContext'
-import { useSwipeNav } from '../hooks/useSwipeNav'
+import { useSwipeNav, type SwipeRoute } from '../hooks/useSwipeNav'
 import { SettingsPopover } from './SettingsPopover'
 import './Header.css'
 
 const GITHUB_URL = 'https://github.com/zakapower/tilawah'
 
 const MAIN_ROUTES = ['/', '/quran', '/hadith', '/about', '/favorites'] as const
-const SWIPE_ROUTES = ['/', '/quran', '/hadith', '/about'] as const
+
+const TEXT_INPUT_SELECTOR =
+  'input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="button"]):not([type="submit"]), textarea, [contenteditable="true"]'
+
+function isTextInput(target: EventTarget | null): boolean {
+  return target instanceof Element && target.matches(TEXT_INPUT_SELECTOR)
+}
 
 export function Header() {
   const { lang, theme, themeReady, toggleLang, toggleTheme, t } = useApp()
@@ -22,7 +40,29 @@ export function Header() {
   const [menuOpen, setMenuOpen] = useState(false)
   const menuId = useId()
 
-  useSwipeNav(SWIPE_ROUTES)
+  const swipeRoutes = useMemo<readonly SwipeRoute[]>(
+    () => [
+      { href: '/', label: t('Главная', 'Home') },
+      { href: '/quran', label: t('Коран', 'Qur’an') },
+      { href: '/hadith', label: t('Хадисы', 'Hadith') },
+      { href: '/about', label: t('О проекте', 'About') },
+    ],
+    [t],
+  )
+
+  const swipeHint = useSwipeNav(swipeRoutes)
+
+  function handleNavClick(e: MouseEvent<HTMLAnchorElement>, href: string) {
+    if (pathname === href) {
+      e.preventDefault()
+      window.scrollTo({
+        top: 0,
+        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
+          ? 'auto'
+          : 'smooth',
+      })
+    }
+  }
 
   function isNavActive(href: string, end = false) {
     return end
@@ -40,6 +80,40 @@ export function Header() {
   useEffect(() => {
     setMenuOpen(false)
   }, [pathname])
+
+  // Hide mobile bottom nav while an on-screen keyboard is open for a text input.
+  useEffect(() => {
+    let blurTimer: number | undefined
+
+    const onFocusIn = (e: FocusEvent) => {
+      if (!window.matchMedia('(max-width: 720px)').matches) return
+      if (!isTextInput(e.target)) return
+      if (blurTimer != null) {
+        window.clearTimeout(blurTimer)
+        blurTimer = undefined
+      }
+      document.documentElement.classList.add('kb-open')
+    }
+
+    const onFocusOut = () => {
+      if (blurTimer != null) window.clearTimeout(blurTimer)
+      blurTimer = window.setTimeout(() => {
+        blurTimer = undefined
+        if (!isTextInput(document.activeElement)) {
+          document.documentElement.classList.remove('kb-open')
+        }
+      }, 50)
+    }
+
+    document.addEventListener('focusin', onFocusIn)
+    document.addEventListener('focusout', onFocusOut)
+    return () => {
+      if (blurTimer != null) window.clearTimeout(blurTimer)
+      document.removeEventListener('focusin', onFocusIn)
+      document.removeEventListener('focusout', onFocusOut)
+      document.documentElement.classList.remove('kb-open')
+    }
+  }, [])
 
   useEffect(() => {
     if (!menuOpen) return
@@ -174,6 +248,7 @@ export function Header() {
               aria-current={isNavActive('/', true) ? 'page' : undefined}
               prefetch
               onPointerEnter={() => prefetchRoute('/')}
+              onClick={(e) => handleNavClick(e, '/')}
             >
               <Home className="site-nav__icon" strokeWidth={2} aria-hidden />
               <span className="site-nav__label">{t('Главная', 'Home')}</span>
@@ -184,6 +259,7 @@ export function Header() {
               aria-current={isNavActive('/quran') ? 'page' : undefined}
               prefetch
               onPointerEnter={() => prefetchRoute('/quran')}
+              onClick={(e) => handleNavClick(e, '/quran')}
             >
               <BookOpen className="site-nav__icon" strokeWidth={2} aria-hidden />
               <span className="site-nav__label">{t('Коран', 'Qur’an')}</span>
@@ -194,6 +270,7 @@ export function Header() {
               aria-current={isNavActive('/hadith') ? 'page' : undefined}
               prefetch
               onPointerEnter={() => prefetchRoute('/hadith')}
+              onClick={(e) => handleNavClick(e, '/hadith')}
             >
               <ScrollText className="site-nav__icon" strokeWidth={2} aria-hidden />
               <span className="site-nav__label">{t('Хадисы', 'Hadith')}</span>
@@ -204,6 +281,7 @@ export function Header() {
               aria-current={isNavActive('/about') ? 'page' : undefined}
               prefetch
               onPointerEnter={() => prefetchRoute('/about')}
+              onClick={(e) => handleNavClick(e, '/about')}
             >
               <Info className="site-nav__icon" strokeWidth={2} aria-hidden />
               <span className="site-nav__label">{t('О проекте', 'About')}</span>
@@ -304,6 +382,20 @@ export function Header() {
           onClick={() => setMenuOpen(false)}
         />
       )}
+
+      <div className="swipe-hint" ref={swipeHint.rootRef} aria-hidden="true">
+        <ChevronLeft
+          className="swipe-hint__icon swipe-hint__icon--left"
+          strokeWidth={2.25}
+          aria-hidden
+        />
+        <span className="swipe-hint__label" ref={swipeHint.labelRef} />
+        <ChevronRight
+          className="swipe-hint__icon swipe-hint__icon--right"
+          strokeWidth={2.25}
+          aria-hidden
+        />
+      </div>
     </header>
   )
 }

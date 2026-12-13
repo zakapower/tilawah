@@ -16,6 +16,9 @@ import {
   fetchChapterWords,
 } from '@/api/quranAudio'
 import { DEFAULT_RECITER_ID, getReciter } from '@/data/reciters'
+import { SURAH_LIST } from '@/data/surahList'
+import { surahNamesRu } from '@/data/surahNamesRu'
+import { useApp } from '@/context/AppContext'
 import {
   findActiveWordIndex,
   findAyahIndexByTime,
@@ -117,6 +120,7 @@ function loadAudioSrc(audio: HTMLAudioElement, url: string) {
 
 export function QuranAudioProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname()
+  const { lang } = useApp()
   const audioRef = useRef<HTMLAudioElement | null>(null)
   const timestampsRef = useRef<AyahTiming[]>([])
   const audioUrlRef = useRef<string>('')
@@ -472,6 +476,146 @@ export function QuranAudioProvider({ children }: { children: ReactNode }) {
     },
     [loadAndPlay, visible],
   )
+
+  const mediaActionsRef = useRef({
+    togglePause,
+    pause,
+    prevAyah,
+    nextAyah,
+    close,
+  })
+  mediaActionsRef.current = {
+    togglePause,
+    pause,
+    prevAyah,
+    nextAyah,
+    close,
+  }
+
+  const mediaSessionActive = visible && surah != null
+
+  // Register Media Session action handlers while the player is active.
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !('mediaSession' in navigator)) {
+      return
+    }
+    const ms = navigator.mediaSession
+    const actions: MediaSessionAction[] = [
+      'play',
+      'pause',
+      'previoustrack',
+      'nexttrack',
+      'stop',
+    ]
+
+    const clearSession = () => {
+      for (const action of actions) {
+        try {
+          ms.setActionHandler(action, null)
+        } catch {
+          /* ignore unsupported actions */
+        }
+      }
+      try {
+        ms.metadata = null
+      } catch {
+        /* ignore */
+      }
+      try {
+        ms.playbackState = 'none'
+      } catch {
+        /* ignore */
+      }
+    }
+
+    if (!mediaSessionActive) {
+      clearSession()
+      return
+    }
+
+    const handlers: Record<
+      'play' | 'pause' | 'previoustrack' | 'nexttrack' | 'stop',
+      MediaSessionActionHandler
+    > = {
+      play: () => {
+        if (audioRef.current?.paused) {
+          mediaActionsRef.current.togglePause()
+        }
+      },
+      pause: () => mediaActionsRef.current.pause(),
+      previoustrack: () => mediaActionsRef.current.prevAyah(),
+      nexttrack: () => mediaActionsRef.current.nextAyah(),
+      stop: () => mediaActionsRef.current.close(),
+    }
+
+    for (const action of actions) {
+      try {
+        ms.setActionHandler(
+          action,
+          handlers[action as keyof typeof handlers] ?? null,
+        )
+      } catch {
+        /* ignore unsupported actions */
+      }
+    }
+
+    return () => {
+      clearSession()
+    }
+  }, [mediaSessionActive])
+
+  // Keep Media Session metadata and playbackState in sync.
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !('mediaSession' in navigator)) {
+      return
+    }
+    const ms = navigator.mediaSession
+    if (!visible || surah == null) {
+      try {
+        ms.playbackState = 'none'
+      } catch {
+        /* ignore */
+      }
+      return
+    }
+
+    const reciter = getReciter(hydrated ? reciterId : DEFAULT_RECITER_ID)
+    const artist = lang === 'ru' ? reciter.nameRu : reciter.nameEn
+    let title: string
+    if (lang === 'ru') {
+      const ruName = surahNamesRu[surah]?.name
+      const surahLabel = ruName ? `${surah}. ${ruName}` : `Сура ${surah}`
+      title = ayah != null ? `${surahLabel} · Аят ${ayah}` : surahLabel
+    } else {
+      const enName =
+        SURAH_LIST[surah - 1]?.number === surah
+          ? SURAH_LIST[surah - 1].englishName
+          : SURAH_LIST.find((s) => s.number === surah)?.englishName
+      const surahLabel = enName ? `${surah}. ${enName}` : `Surah ${surah}`
+      title = ayah != null ? `${surahLabel} · Ayah ${ayah}` : surahLabel
+    }
+
+    try {
+      if (typeof MediaMetadata !== 'undefined') {
+        ms.metadata = new MediaMetadata({
+          title,
+          artist,
+          album: 'Tilāwah',
+          artwork: [
+            { src: '/favicon.svg', sizes: 'any', type: 'image/svg+xml' },
+          ],
+        })
+      }
+    } catch {
+      /* ignore */
+    }
+
+    try {
+      ms.playbackState = playing ? 'playing' : 'paused'
+    } catch {
+      /* ignore */
+    }
+  }, [visible, surah, ayah, playing, reciterId, hydrated, lang])
 
   useEffect(() => {
     const audio = audioRef.current
