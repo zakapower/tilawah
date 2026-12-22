@@ -52,10 +52,10 @@ export function useSwipeNav(routes: readonly SwipeRoute[]) {
     if (currentIndex === -1) return
 
     let active = false
+    let lockedHorizontal = false
     let showing = false
     let startX = 0
     let startY = 0
-    let startTime = 0
     let lastSide: 'left' | 'right' | null = null
     let lastLabel = ''
 
@@ -74,6 +74,7 @@ export function useSwipeNav(routes: readonly SwipeRoute[]) {
     const onTouchStart = (e: TouchEvent) => {
       if (e.touches.length !== 1) {
         active = false
+        lockedHorizontal = false
         hideHint()
         return
       }
@@ -85,15 +86,16 @@ export function useSwipeNav(routes: readonly SwipeRoute[]) {
       if (hasHorizontalScrollableAncestor(e.target)) return
 
       active = true
+      lockedHorizontal = false
       startX = touch.clientX
       startY = touch.clientY
-      startTime = Date.now()
     }
 
     const onTouchMove = (e: TouchEvent) => {
       if (!active) return
       if (e.touches.length !== 1) {
         active = false
+        lockedHorizontal = false
         hideHint()
         return
       }
@@ -103,13 +105,20 @@ export function useSwipeNav(routes: readonly SwipeRoute[]) {
       const absDx = Math.abs(dx)
       const absDy = Math.abs(dy)
 
-      if (absDy > 45 && absDy > absDx) {
-        active = false
-        hideHint()
-        return
+      if (!lockedHorizontal) {
+        if (absDy > 24 && absDy > absDx) {
+          active = false
+          hideHint()
+          return
+        }
+        if (absDx <= SHOW_THRESHOLD || absDy > 60 || absDx < absDy * 1.2) {
+          hideHint()
+          return
+        }
+        lockedHorizontal = true
       }
 
-      if (absDx <= SHOW_THRESHOLD || absDy > 60 || absDx < absDy) {
+      if (absDx <= SHOW_THRESHOLD) {
         hideHint()
         return
       }
@@ -130,7 +139,7 @@ export function useSwipeNav(routes: readonly SwipeRoute[]) {
         1,
         Math.max(0, (absDx - SHOW_THRESHOLD) / (COMMIT_THRESHOLD - SHOW_THRESHOLD)),
       )
-      const ready = absDx >= COMMIT_THRESHOLD && absDx >= absDy * 1.6
+      const ready = absDx >= COMMIT_THRESHOLD
 
       if (lastSide !== side) {
         el.setAttribute('data-side', side)
@@ -158,20 +167,20 @@ export function useSwipeNav(routes: readonly SwipeRoute[]) {
 
     const onTouchEnd = (e: TouchEvent) => {
       if (!active) return
+      const wasLocked = lockedHorizontal
       active = false
+      lockedHorizontal = false
       hideHint()
 
       const touch = e.changedTouches[0]
       if (!touch) return
 
-      const dt = Date.now() - startTime
-      if (dt > 600) return
-
       const dx = touch.clientX - startX
       const dy = touch.clientY - startY
-      if (Math.abs(dx) < COMMIT_THRESHOLD) return
-      if (Math.abs(dy) > 60) return
-      if (Math.abs(dx) < Math.abs(dy) * 1.6) return
+      const absDx = Math.abs(dx)
+      const absDy = Math.abs(dy)
+      if (absDx < COMMIT_THRESHOLD) return
+      if (!wasLocked && (absDy > 60 || absDx < absDy * 1.2)) return
 
       const list = routesRef.current
       const nextIndex = dx < 0 ? currentIndex + 1 : currentIndex - 1
@@ -181,6 +190,7 @@ export function useSwipeNav(routes: readonly SwipeRoute[]) {
 
     const onTouchCancel = () => {
       active = false
+      lockedHorizontal = false
       hideHint()
     }
 
