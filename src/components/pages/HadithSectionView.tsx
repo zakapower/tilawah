@@ -12,6 +12,7 @@ import { CopyQuoteButton } from '@/components/CopyQuoteButton'
 import { FavoriteButton } from '@/components/FavoriteButton'
 import { ReaderSkeleton } from '@/components/ReaderSkeleton'
 import { parseHadithParam, parseHadithSectionPathRef } from '@/utils/hadithRef'
+import { hadithGradeLabel } from '@/utils/hadithGrade'
 import { splitHadithLead } from '@/utils/hadithText'
 import { useApp } from '@/context/AppContext'
 import './Reader.css'
@@ -51,9 +52,16 @@ const HadithCard = memo(function HadithCard({
   return (
     <article className="ayah ayah--hadith" id={h.id}>
       <div className="ayah__top">
-        <p className="ayah__n">
-          {Number.isInteger(h.number) ? h.number : String(h.number)}
-        </p>
+        <div className="ayah__meta">
+          <p className="ayah__n">
+            {Number.isInteger(h.number) ? h.number : String(h.number)}
+          </p>
+          {h.grade && (
+            <span className={`ayah__grade ayah__grade--${h.grade}`}>
+              {hadithGradeLabel(h.grade, lang)}
+            </span>
+          )}
+        </div>
         <div className="ayah__actions">
           <FavoriteButton
             kind="hadith"

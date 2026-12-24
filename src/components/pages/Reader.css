@@ -153,6 +153,50 @@
   margin-bottom: 0.55rem;
 }
 
+.ayah__meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.ayah__grade {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.12rem 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.35;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+
+.ayah__grade--sahih {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 34%, var(--line));
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+}
+
+.ayah__grade--hasan {
+  color: #5b9bd5;
+  border-color: color-mix(in srgb, #5b9bd5 34%, var(--line));
+  background: color-mix(in srgb, #5b9bd5 10%, var(--surface));
+}
+
+.ayah__grade--daif {
+  color: #d49b38;
+  border-color: color-mix(in srgb, #d49b38 36%, var(--line));
+  background: color-mix(in srgb, #d49b38 10%, var(--surface));
+}
+
+.ayah__grade--mawdu {
+  color: #d66565;
+  border-color: color-mix(in srgb, #d66565 38%, var(--line));
+  background: color-mix(in srgb, #d66565 11%, var(--surface));
+}
+
 .ayah__actions {
   display: inline-flex;
   align-items: center;
