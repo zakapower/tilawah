@@ -20,6 +20,34 @@ export function classifyGradeText(raw: string): HadithGradeBucket | undefined {
   return undefined
 }
 
+const SCHOLAR_NAMES_RU: Array<[RegExp, string]> = [
+  [/albani/i, 'Аль-Альбани'],
+  [/muhyi|abdul\s*hamid/i, 'Мухаммад Мухйиддин Абдуль-Хамид'],
+  [/arnaut|arna'ut/i, 'Шуайб аль-Арнаут'],
+  [/zubair\s*ali\s*zai/i, 'Зубайр Али Заи'],
+  [/abu\s*ghuddah/i, 'Абу Гудда'],
+  [/shakir/i, 'Ахмад Мухаммад Шакир'],
+  [/hilali/i, 'Салим аль-Хиляли'],
+]
+
+function localizeScholarName(name: string, lang: Lang): string {
+  const trimmed = name.trim()
+  if (lang !== 'ru') return trimmed
+  for (const [re, ru] of SCHOLAR_NAMES_RU) {
+    if (re.test(trimmed)) return ru
+  }
+  return trimmed
+}
+
+function localizeGradeValue(raw: string, lang: Lang): string {
+  const trimmed = raw.trim()
+  if (lang !== 'ru') return trimmed
+  const bucket = classifyGradeText(trimmed)
+  if (!bucket) return trimmed
+  const ru = LABELS[bucket].ru
+  return `${ru} (${trimmed})`
+}
+
 export type ResolvedHadithGrade = {
   grade: HadithGradeBucket
   detail?: string
@@ -28,6 +56,7 @@ export type ResolvedHadithGrade = {
 export function resolveHadithGradeInfo(
   bookId: string,
   grades?: RawHadithGrade[],
+  lang: Lang = 'en',
 ): ResolvedHadithGrade | undefined {
   if (bookId === 'bukhari' || bookId === 'muslim') return { grade: 'sahih' }
   if (!grades || grades.length === 0) return undefined
@@ -42,9 +71,12 @@ export function resolveHadithGradeInfo(
 
   const ordered = [chosen, ...valid.filter((g) => g !== chosen)]
   const detail = ordered
-    .map((g) =>
-      g.name?.trim() ? `${g.name.trim()}: ${g.grade!.trim()}` : g.grade!.trim(),
-    )
+    .map((g) => {
+      const val = localizeGradeValue(g.grade!, lang)
+      return g.name?.trim()
+        ? `${localizeScholarName(g.name, lang)}: ${val}`
+        : val
+    })
     .join('\n')
 
   return { grade, detail: detail || undefined }

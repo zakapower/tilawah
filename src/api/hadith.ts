@@ -145,13 +145,14 @@ function mapHadiths(
   bookId: string,
   arabic: ApiHadith[],
   translations: Map<number, string>,
+  lang: Lang,
 ): HadithItem[] {
   return arabic
     .map((ar) => {
       const n = ar.hadithnumber
       const arabicText = ar.text ? normalizeHadithText(ar.text) : undefined
       const text = translations.get(n) ?? ''
-      const gradeInfo = resolveHadithGradeInfo(bookId, ar.grades)
+      const gradeInfo = resolveHadithGradeInfo(bookId, ar.grades, lang)
       return {
         id: `${bookId}-${n}`,
         number: n,
@@ -295,7 +296,7 @@ async function loadHadithSectionItems(
     )
   }
 
-  const items = mapHadiths(bookId, arList, textMap)
+  const items = mapHadiths(bookId, arList, textMap, lang)
   onPartial?.(items)
   storeSectionItems(key, items)
   return peekHadithSection(bookId, sectionId, lang) ?? items
