@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useId, useRef, useState } from 'react'
-import { Settings } from 'lucide-react'
+import { Check, ChevronDown, Settings } from 'lucide-react'
 import {
   FONT_SCALE_DEFAULT,
   FONT_SCALE_MAX,
@@ -16,6 +16,81 @@ import { useQuranAudio } from '../context/QuranAudioContext'
 import { QURAN_TRANSLATIONS } from '../data/quranTranslations'
 import { RECITERS } from '../data/reciters'
 import './SettingsPopover.css'
+
+function SettingsDropdown({
+  value,
+  options,
+  onChange,
+}: {
+  value: string
+  options: Array<{ value: string; label: string }>
+  onChange: (value: string) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+  const current = options.find((o) => o.value === value) ?? options[0]
+
+  useEffect(() => {
+    if (!open) return
+    const onPointer = (e: PointerEvent) => {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false)
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation()
+        setOpen(false)
+      }
+    }
+    document.addEventListener('pointerdown', onPointer)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('pointerdown', onPointer)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [open])
+
+  return (
+    <div className="settings__dropdown" ref={ref}>
+      <button
+        type="button"
+        className={`settings__dropdown-trigger${open ? ' is-open' : ''}`}
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        aria-haspopup="listbox"
+      >
+        <span className="settings__dropdown-value">{current?.label}</span>
+        <ChevronDown
+          className="settings__dropdown-chev"
+          size={15}
+          strokeWidth={2}
+          aria-hidden="true"
+        />
+      </button>
+      {open && (
+        <ul className="settings__dropdown-menu" role="listbox">
+          {options.map((o) => {
+            const active = o.value === value
+            return (
+              <li key={o.value} role="option" aria-selected={active}>
+                <button
+                  type="button"
+                  className={`settings__dropdown-opt${active ? ' is-active' : ''}`}
+                  onClick={() => {
+                    onChange(o.value)
+                    setOpen(false)
+                  }}
+                >
+                  <span>{o.label}</span>
+                  {active && <Check size={14} strokeWidth={2.25} aria-hidden="true" />}
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </div>
+  )
+}
 
 export function SettingsPopover({
   variant = 'icon',
@@ -157,39 +232,33 @@ export function SettingsPopover({
             </div>
           </div>
 
-          <label className="settings__group">
+          <div className="settings__group">
             <span className="settings__label">
               {t('Перевод Корана', 'Qur’an translation')}
             </span>
-            <select
-              className="settings__select"
+            <SettingsDropdown
               value={quranTranslation}
-              onChange={(e) => setQuranTranslation(e.target.value)}
-            >
-              {QURAN_TRANSLATIONS.map((tr) => (
-                <option key={tr.id} value={tr.id}>
-                  {lang === 'ru' ? tr.labelRu : tr.labelEn}
-                </option>
-              ))}
-            </select>
-          </label>
+              options={QURAN_TRANSLATIONS.map((tr) => ({
+                value: tr.id,
+                label: lang === 'ru' ? tr.labelRu : tr.labelEn,
+              }))}
+              onChange={setQuranTranslation}
+            />
+          </div>
 
-          <label className="settings__group">
+          <div className="settings__group">
             <span className="settings__label">
               {t('Чтец (кари)', 'Reciter')}
             </span>
-            <select
-              className="settings__select"
-              value={reciterId}
-              onChange={(e) => setReciter(Number(e.target.value))}
-            >
-              {RECITERS.map((r) => (
-                <option key={r.id} value={r.id}>
-                  {lang === 'ru' ? r.nameRu : r.nameEn}
-                </option>
-              ))}
-            </select>
-          </label>
+            <SettingsDropdown
+              value={String(reciterId)}
+              options={RECITERS.map((r) => ({
+                value: String(r.id),
+                label: lang === 'ru' ? r.nameRu : r.nameEn,
+              }))}
+              onChange={(v) => setReciter(Number(v))}
+            />
+          </div>
 
           <label className="settings__row">
             <span className="settings__label">

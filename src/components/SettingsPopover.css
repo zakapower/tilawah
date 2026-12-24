@@ -122,16 +122,93 @@
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.15);
 }
 
-.settings__select {
+.settings__dropdown {
+  position: relative;
+}
+
+.settings__dropdown-trigger {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
   width: 100%;
-  padding: 0.45rem 0.6rem;
+  padding: 0.45rem 0.65rem;
   border: 1px solid var(--line);
   border-radius: 0.5rem;
   background: var(--surface);
   color: var(--ink);
   font: inherit;
   font-size: 0.85rem;
+  text-align: left;
   cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.settings__dropdown-trigger.is-open,
+.settings__dropdown-trigger:hover {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+}
+
+.settings__dropdown-value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.settings__dropdown-chev {
+  flex: none;
+  color: var(--muted);
+  transition: transform 0.18s ease;
+}
+
+.settings__dropdown-trigger.is-open .settings__dropdown-chev {
+  transform: rotate(180deg);
+  color: var(--accent);
+}
+
+.settings__dropdown-menu {
+  list-style: none;
+  margin: 0.3rem 0 0;
+  padding: 0.25rem;
+  border: 1px solid var(--line);
+  border-radius: 0.55rem;
+  background: color-mix(in srgb, var(--surface) 94%, var(--line));
+  display: grid;
+  gap: 0.15rem;
+}
+
+.settings__dropdown-opt {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.42rem 0.55rem;
+  border: 0;
+  border-radius: 0.4rem;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.84rem;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color 0.12s ease,
+    color 0.12s ease;
+}
+
+.settings__dropdown-opt:hover {
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+
+.settings__dropdown-opt.is-active {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  font-weight: 600;
 }
 
 .settings__hint {
