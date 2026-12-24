@@ -4,7 +4,8 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
 import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
 import { prefetchSurah } from '@/api/quran'
-import { ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react'
+import { ArrowUp, ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react'
+import { usePullNextSurah } from '@/hooks/usePullNextSurah'
 import { fetchSurah, peekSurah, prefetchNearbySurahs, seedSurah, warmSurahBothLangs } from '@/api/quran'
 import type { SurahContent } from '@/data/types'
 import { getSurahMeta } from '@/data/surahList'
@@ -421,6 +422,25 @@ export function SurahView({
     [audio.openAndPlay, audio.togglePause],
   )
 
+  const nextSurah = Number.isFinite(n) && n >= 1 && n < 114 ? n + 1 : null
+  const nextSurahLabel = useMemo(() => {
+    if (nextSurah == null) return ''
+    const meta = getSurahMeta(nextSurah)
+    const name = meta
+      ? lang === 'ru'
+        ? surahTitleRu(nextSurah, meta.englishName)
+        : meta.englishName
+      : String(nextSurah)
+    return `${nextSurah}. ${name}`
+  }, [nextSurah, lang])
+
+  const pullNext = usePullNextSurah({
+    nextSurah,
+    nextLabel: nextSurahLabel,
+    lang,
+    enabled: Boolean(surah && !urlRange && nextSurah != null),
+  })
+
   const playerOpen = audio.visible && audio.surah === n
   const chapterWords =
     audio.wordsChapter === n ? audio.wordsByAyah : null
@@ -512,6 +532,21 @@ export function SurahView({
           )}
 
           <SurahNav n={n} lang={lang} />
+
+          {!urlRange && nextSurah != null && (
+            <div
+              ref={pullNext.rootRef}
+              className={
+                playerOpen
+                  ? 'pull-next pull-next--player-open'
+                  : 'pull-next'
+              }
+              aria-hidden="true"
+            >
+              <ArrowUp className="pull-next__icon" size={16} />
+              <span ref={pullNext.textRef} className="pull-next__text" />
+            </div>
+          )}
         </>
       )}
     </div>
