@@ -43,6 +43,7 @@
   width: min(20rem, calc(100vw - 2rem));
   max-height: min(78vh, 36rem);
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 1rem 1.05rem 0.95rem;
   border: 1px solid var(--line);
   border-radius: 0.65rem;
@@ -66,7 +67,11 @@
 
 .settings__panel::-webkit-scrollbar-thumb {
   border-radius: 999px;
-  background: color-mix(in srgb, var(--muted) 38%, transparent);
+  background: transparent;
+}
+
+.settings__panel[data-scrolling='true']::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--muted) 42%, transparent);
 }
 
 .settings__panel::-webkit-scrollbar-thumb:hover {

@@ -116,9 +116,23 @@ export function SettingsPopover({
   } = useApp()
   const { reciterId, setReciter } = useQuranAudio()
   const [open, setOpen] = useState(false)
+  const [scrolling, setScrolling] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
+  const scrollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const panelId = useId()
   const titleId = useId()
+
+  useEffect(() => {
+    return () => {
+      if (scrollTimerRef.current) clearTimeout(scrollTimerRef.current)
+    }
+  }, [])
+
+  const onPanelScroll = () => {
+    setScrolling(true)
+    if (scrollTimerRef.current) clearTimeout(scrollTimerRef.current)
+    scrollTimerRef.current = setTimeout(() => setScrolling(false), 700)
+  }
 
   useEffect(() => {
     if (!open) return
@@ -205,6 +219,8 @@ export function SettingsPopover({
         <div
           id={panelId}
           className="settings__panel"
+          data-scrolling={scrolling ? 'true' : undefined}
+          onScroll={onPanelScroll}
           role="dialog"
           aria-modal="false"
           aria-labelledby={titleId}
