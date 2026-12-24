@@ -118,6 +118,8 @@ export function SettingsPopover({
   const [open, setOpen] = useState(false)
   const [scrolling, setScrolling] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const thumbRef = useRef<HTMLDivElement>(null)
   const scrollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const panelId = useId()
   const titleId = useId()
@@ -129,9 +131,24 @@ export function SettingsPopover({
   }, [])
 
   const onPanelScroll = () => {
+    const el = scrollRef.current
+    const thumb = thumbRef.current
+    if (el && thumb) {
+      const view = el.clientHeight
+      const total = el.scrollHeight
+      if (total > view + 1) {
+        const edge = 6
+        const track = Math.max(0, view - edge * 2)
+        const thumbH = Math.max(28, Math.round((view / total) * track))
+        const maxTop = Math.max(0, track - thumbH)
+        const top = edge + Math.round((el.scrollTop / (total - view)) * maxTop)
+        thumb.style.height = `${thumbH}px`
+        thumb.style.transform = `translate3d(0, ${top}px, 0)`
+      }
+    }
     setScrolling(true)
     if (scrollTimerRef.current) clearTimeout(scrollTimerRef.current)
-    scrollTimerRef.current = setTimeout(() => setScrolling(false), 700)
+    scrollTimerRef.current = setTimeout(() => setScrolling(false), 900)
   }
 
   useEffect(() => {
@@ -219,12 +236,15 @@ export function SettingsPopover({
         <div
           id={panelId}
           className="settings__panel"
-          data-scrolling={scrolling ? 'true' : undefined}
-          onScroll={onPanelScroll}
           role="dialog"
           aria-modal="false"
           aria-labelledby={titleId}
         >
+          <div
+            ref={scrollRef}
+            className="settings__scroll"
+            onScroll={onPanelScroll}
+          >
           <h2 id={titleId} className="settings__title">
             {t('Настройки', 'Settings')}
           </h2>
@@ -353,6 +373,13 @@ export function SettingsPopover({
               {t('Сбросить', 'Reset')}
             </button>
           )}
+          </div>
+          <div
+            className={`settings__scrollbar${scrolling ? ' is-active' : ''}`}
+            aria-hidden="true"
+          >
+            <div ref={thumbRef} className="settings__scrollbar-thumb" />
+          </div>
         </div>
       )}
     </div>
