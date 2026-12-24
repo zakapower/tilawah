@@ -397,6 +397,71 @@ export function SurahView({
     window.scrollBy(0, el.getBoundingClientRect().top - pending.top)
   }, [urlRange, ayahItems.length, n])
 
+  // Remember and restore reading scroll position per surah.
+  useEffect(() => {
+    if (!surah || urlRange || !Number.isFinite(n)) return
+    const storageKey = `tilawah:surah-pos:${n}`
+    let readyToSave = false
+    let rafId = 0
+    let timer: ReturnType<typeof setTimeout> | null = null
+
+    const saveNow = () => {
+      if (!readyToSave) return
+      const y = Math.round(window.scrollY)
+      try {
+        if (y < 40) {
+          localStorage.removeItem(storageKey)
+        } else {
+          localStorage.setItem(storageKey, String(y))
+        }
+      } catch {
+        /* ignore storage errors */
+      }
+    }
+
+    const onScroll = () => {
+      if (!readyToSave) return
+      if (timer) clearTimeout(timer)
+      timer = setTimeout(saveNow, 150)
+    }
+
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') saveNow()
+    }
+
+    if (!window.location.hash && !pendingShowAllAnchor) {
+      let savedY = 0
+      try {
+        savedY = Number(localStorage.getItem(storageKey) || '0')
+      } catch {
+        savedY = 0
+      }
+      if (savedY > 40) {
+        window.scrollTo(0, savedY)
+        rafId = requestAnimationFrame(() => {
+          window.scrollTo(0, savedY)
+          readyToSave = true
+        })
+      } else {
+        readyToSave = true
+      }
+    } else {
+      readyToSave = true
+    }
+
+    window.addEventListener('scroll', onScroll, { passive: true })
+    window.addEventListener('pagehide', saveNow)
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => {
+      if (rafId) cancelAnimationFrame(rafId)
+      if (timer) clearTimeout(timer)
+      saveNow()
+      window.removeEventListener('scroll', onScroll)
+      window.removeEventListener('pagehide', saveNow)
+      document.removeEventListener('visibilitychange', onVisibility)
+    }
+  }, [surah?.number, urlRange, n])
+
   const showAllAyahs = useCallback(() => {
     if (!urlRange || !Number.isFinite(n)) return
     const el = document.getElementById(`a${urlRange.from}`)
