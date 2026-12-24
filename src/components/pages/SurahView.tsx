@@ -319,6 +319,13 @@ export function SurahView({
       ? surahTitleRu(surah.number, surah.englishName)
       : surah.englishName
     : null
+  const surahMeta =
+    Number.isFinite(n) && n >= 1 && n <= 114 ? getSurahMeta(n) : null
+  const revelationLabel = surahMeta
+    ? surahMeta.revelationType === 'Medinan'
+      ? t('Мединская', 'Medinan')
+      : t('Мекканская', 'Meccan')
+    : null
   const meaning = surah
     ? lang === 'ru'
       ? surahMeaningRu(surah.number, surah.englishNameTranslation)
@@ -478,7 +485,11 @@ export function SurahView({
               {surah.name}
             </p>
             <h1>{title}</h1>
-            {meaning && <p className="reader__sub">{meaning}</p>}
+            {(meaning || revelationLabel) && (
+              <p className="reader__sub">
+                {[meaning, revelationLabel].filter(Boolean).join(' · ')}
+              </p>
+            )}
             {urlRange && (
               <p className="reader__sub reader__sub--ayah">
                 {urlRange.from === urlRange.to
