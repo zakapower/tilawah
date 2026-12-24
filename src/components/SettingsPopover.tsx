@@ -135,7 +135,7 @@ export function SettingsPopover({
           aria-labelledby={titleId}
         >
           <h2 id={titleId} className="settings__title">
-            {t('Настройки чтения', 'Reading settings')}
+            {t('Настройки', 'Settings')}
           </h2>
 
           <div className="settings__group">
