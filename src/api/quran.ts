@@ -16,8 +16,14 @@ type CdnChapter = {
   chapter: Array<{ chapter: number; verse: number; text: string }>
 }
 
-function cacheKey(number: number, lang: 'ru' | 'en') {
-  return `${number}:${lang}`
+function resolveEdition(editionOrLang: string): string {
+  if (editionOrLang === 'ru') return TRANSLATION.ru
+  if (editionOrLang === 'en') return TRANSLATION.en
+  return editionOrLang
+}
+
+function cacheKey(number: number, editionOrLang: string) {
+  return `${number}:${resolveEdition(editionOrLang)}`
 }
 
 function toAyahs(rows: CdnChapter['chapter']): Ayah[] {
@@ -39,26 +45,26 @@ async function fetchCdnChapter(edition: string, number: number) {
 /** Sync peek — avoid skeleton flash when revisiting a surah. */
 export function peekSurah(
   number: number,
-  lang: 'ru' | 'en',
+  editionOrLang: string,
 ): SurahContent | null {
-  return cacheGet<SurahContent>(CACHE_NS, cacheKey(number, lang))
+  return cacheGet<SurahContent>(CACHE_NS, cacheKey(number, editionOrLang))
 }
 
 export async function fetchSurah(
   number: number,
-  lang: 'ru' | 'en',
+  editionOrLang: string,
 ): Promise<SurahContent> {
-  const key = cacheKey(number, lang)
-  const cached = peekSurah(number, lang)
+  const edition = resolveEdition(editionOrLang)
+  const key = cacheKey(number, edition)
+  const cached = peekSurah(number, edition)
   if (cached) return cached
 
   const meta = getSurahMeta(number)
   if (!meta) throw new Error('Surah not found')
 
-  const translationEdition = TRANSLATION[lang]
   const [arabic, translation] = await Promise.all([
     fetchCdnChapter(ARABIC_EDITION, number),
-    fetchCdnChapter(translationEdition, number),
+    fetchCdnChapter(edition, number),
   ])
 
   const content: SurahContent = {
@@ -75,17 +81,15 @@ export async function fetchSurah(
 }
 
 /** Warm client/server memory cache (e.g. after SSG props). */
-export function seedSurah(content: SurahContent, lang: 'ru' | 'en') {
-  cacheSet(CACHE_NS, cacheKey(content.number, lang), content)
+export function seedSurah(content: SurahContent, editionOrLang: string) {
+  cacheSet(CACHE_NS, cacheKey(content.number, editionOrLang), content)
 }
 
-/** Prefetch neighbors so next/prev surah opens instantly (both langs). */
-export function prefetchNearbySurahs(number: number, lang: 'ru' | 'en') {
-  const other: 'ru' | 'en' = lang === 'ru' ? 'en' : 'ru'
+/** Prefetch neighbors so next/prev surah opens instantly. */
+export function prefetchNearbySurahs(number: number, editionOrLang: string) {
   for (const n of [number - 1, number + 1]) {
     if (n < 1 || n > 114) continue
-    warmCache(() => fetchSurah(n, lang))
-    warmCache(() => fetchSurah(n, other))
+    warmCache(() => fetchSurah(n, editionOrLang))
   }
 }
 
@@ -96,12 +100,10 @@ export function warmSurahBothLangs(number: number) {
   warmCache(() => fetchSurah(number, 'ru'))
 }
 
-/** Prefetch a surah on hover (both langs). */
-export function prefetchSurah(number: number, lang: 'ru' | 'en') {
+/** Prefetch a surah on hover. */
+export function prefetchSurah(number: number, editionOrLang: string) {
   if (number < 1 || number > 114) return
-  const other: 'ru' | 'en' = lang === 'ru' ? 'en' : 'ru'
-  warmCache(() => fetchSurah(number, lang))
-  warmCache(() => fetchSurah(number, other))
+  warmCache(() => fetchSurah(number, editionOrLang))
 }
 
 /** Idle-warm first surahs from the list page. */

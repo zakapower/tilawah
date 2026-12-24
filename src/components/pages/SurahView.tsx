@@ -269,7 +269,7 @@ export function SurahView({
 } = {}) {
   const params = useParams<{ ref: string }>()
   const router = useRouter()
-  const { lang, t } = useApp()
+  const { lang, quranTranslation, t } = useApp()
   const audio = useQuranAudio()
   const pathRef = useMemo(
     () => parseSurahPathRef(String(params.ref ?? '')),
@@ -277,21 +277,28 @@ export function SurahView({
   )
   const n = pathRef?.surah ?? NaN
 
+  const initialForEdition =
+    quranTranslation === 'rus-elmirkuliev'
+      ? initialByLang?.ru
+      : quranTranslation === 'eng-ummmuhammad'
+        ? initialByLang?.en
+        : undefined
+
   const [surah, setSurah] = useState<SurahContent | null>(() => {
     if (!Number.isFinite(n) || n < 1 || n > 114) return null
-    return initialByLang?.[lang] ?? peekSurah(n, lang)
+    return initialForEdition ?? peekSurah(n, quranTranslation)
   })
-  const [contentLang, setContentLang] = useState(lang)
+  const [contentEdition, setContentEdition] = useState(quranTranslation)
   const [error, setError] = useState<string | null>(() =>
     Number.isFinite(n) && n >= 1 && n <= 114 ? null : 'missing',
   )
   const didScrollRef = useRef<string | null>(null)
 
-  // Sync swap on lang change before paint — avoid waiting for useEffect.
-  if (lang !== contentLang) {
-    setContentLang(lang)
+  // Sync swap on translation change before paint — avoid waiting for useEffect.
+  if (quranTranslation !== contentEdition) {
+    setContentEdition(quranTranslation)
     if (Number.isFinite(n) && n >= 1 && n <= 114) {
-      const next = initialByLang?.[lang] ?? peekSurah(n, lang)
+      const next = initialForEdition ?? peekSurah(n, quranTranslation)
       if (next) setSurah(next)
     }
   }
@@ -361,22 +368,27 @@ export function SurahView({
     let cancelled = false
     setError(null)
 
-    const fromInitial = initialByLang?.[lang]
-    const cached = fromInitial ?? peekSurah(n, lang)
+    const fromInitial =
+      quranTranslation === 'rus-elmirkuliev'
+        ? initialByLang?.ru
+        : quranTranslation === 'eng-ummmuhammad'
+          ? initialByLang?.en
+          : undefined
+    const cached = fromInitial ?? peekSurah(n, quranTranslation)
     if (cached) {
       setSurah(cached)
-      if (fromInitial) seedSurah(fromInitial, lang)
-      prefetchNearbySurahs(n, lang)
+      if (fromInitial) seedSurah(fromInitial, quranTranslation)
+      prefetchNearbySurahs(n, quranTranslation)
       return
     }
 
-    // Keep current ayahs visible while the other language loads.
+    // Keep current ayahs visible while the other translation loads.
     setSurah((prev) => (prev && prev.number === n ? prev : null))
-    fetchSurah(n, lang)
+    fetchSurah(n, quranTranslation)
       .then((data) => {
         if (!cancelled) {
           setSurah(data)
-          prefetchNearbySurahs(n, lang)
+          prefetchNearbySurahs(n, quranTranslation)
         }
       })
       .catch(() => {
@@ -385,7 +397,7 @@ export function SurahView({
     return () => {
       cancelled = true
     }
-  }, [n, lang, initialByLang])
+  }, [n, quranTranslation, initialByLang])
 
   useEffect(() => {
     if (!surah || !urlRange) return

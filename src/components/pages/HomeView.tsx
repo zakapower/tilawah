@@ -78,7 +78,10 @@ export function HomeView({ surahs }: { surahs: SurahMeta[] }) {
                     {lang === 'ru'
                       ? surahMeaningRu(s.number, s.englishNameTranslation)
                       : s.englishNameTranslation}{' '}
-                    · {s.numberOfAyahs} {t('аятов', 'ayahs')}
+                    · {s.numberOfAyahs} {t('аятов', 'ayahs')} ·{' '}
+                    {s.revelationType === 'Medinan'
+                      ? t('Мединская', 'Medinan')
+                      : t('Мекканская', 'Meccan')}
                   </span>
                 </span>
               </Link>

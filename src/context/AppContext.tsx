@@ -13,12 +13,23 @@ import {
 } from 'react'
 import { useRouter } from 'next/navigation'
 import type { Lang } from '@/data/types'
+import {
+  DEFAULT_QURAN_TRANSLATION,
+  isValidQuranTranslation,
+} from '@/data/quranTranslations'
 import { LANG_COOKIE, parseLang } from '@/lib/lang'
 
 export type Theme = 'light' | 'dark'
+export type ReadingMode = 'both' | 'ar' | 'tr'
+export type ReaderWidth = 'narrow' | 'normal' | 'wide'
+export type LineSpacing = 'compact' | 'normal' | 'relaxed'
 
 const FONT_AR_KEY = 'qh-font-ar'
 const FONT_TR_KEY = 'qh-font-tr'
+const READING_MODE_KEY = 'qh-reading-mode'
+const READER_WIDTH_KEY = 'qh-reader-width'
+const LINE_SPACING_KEY = 'qh-line-spacing'
+const QURAN_TR_KEY = 'qh-quran-translation'
 export const FONT_SCALE_MIN = 0.7
 export const FONT_SCALE_MAX = 1.4
 export const FONT_SCALE_STEP = 0.05
@@ -30,9 +41,17 @@ interface AppState {
   themeReady: boolean
   fontAr: number
   fontTr: number
+  readingMode: ReadingMode
+  readerWidth: ReaderWidth
+  lineSpacing: LineSpacing
+  quranTranslation: string
   setLang: (lang: Lang) => void
   setFontAr: (n: number) => void
   setFontTr: (n: number) => void
+  setReadingMode: (m: ReadingMode) => void
+  setReaderWidth: (w: ReaderWidth) => void
+  setLineSpacing: (s: LineSpacing) => void
+  setQuranTranslation: (id: string) => void
   resetFonts: () => void
   toggleLang: () => void
   toggleTheme: () => void
@@ -125,12 +144,36 @@ export function AppProvider({
   const [themeReady, setThemeReady] = useState(false)
   const [fontAr, setFontArState] = useState(FONT_SCALE_DEFAULT)
   const [fontTr, setFontTrState] = useState(FONT_SCALE_DEFAULT)
+  const [readingMode, setReadingModeState] = useState<ReadingMode>('both')
+  const [readerWidth, setReaderWidthState] = useState<ReaderWidth>('normal')
+  const [lineSpacing, setLineSpacingState] = useState<LineSpacing>('normal')
+  const [quranTranslation, setQuranTranslationState] = useState<string>(
+    DEFAULT_QURAN_TRANSLATION,
+  )
 
   useEffect(() => {
     setTheme(readStoredTheme())
     setThemeReady(true)
     setFontArState(readStoredScale(FONT_AR_KEY))
     setFontTrState(readStoredScale(FONT_TR_KEY))
+    try {
+      const rm = localStorage.getItem(READING_MODE_KEY)
+      if (rm === 'both' || rm === 'ar' || rm === 'tr') setReadingModeState(rm)
+      const rw = localStorage.getItem(READER_WIDTH_KEY)
+      if (rw === 'narrow' || rw === 'normal' || rw === 'wide') {
+        setReaderWidthState(rw)
+      }
+      const ls = localStorage.getItem(LINE_SPACING_KEY)
+      if (ls === 'compact' || ls === 'normal' || ls === 'relaxed') {
+        setLineSpacingState(ls)
+      }
+      const qt = localStorage.getItem(QURAN_TR_KEY)
+      if (qt && isValidQuranTranslation(qt)) {
+        setQuranTranslationState(qt)
+      }
+    } catch {
+      /* ignore */
+    }
   }, [])
 
   // Static routes (e.g. /quran/[ref], /hadith/[id]) render RootLayout at build
@@ -171,13 +214,20 @@ export function AppProvider({
     const root = document.documentElement
     root.style.setProperty('--reader-ar-scale', String(fontAr))
     root.style.setProperty('--reader-tr-scale', String(fontTr))
+    root.setAttribute('data-reading-mode', readingMode)
+    root.setAttribute('data-reader-width', readerWidth)
+    root.setAttribute('data-line-spacing', lineSpacing)
     try {
       localStorage.setItem(FONT_AR_KEY, String(fontAr))
       localStorage.setItem(FONT_TR_KEY, String(fontTr))
+      localStorage.setItem(READING_MODE_KEY, readingMode)
+      localStorage.setItem(READER_WIDTH_KEY, readerWidth)
+      localStorage.setItem(LINE_SPACING_KEY, lineSpacing)
+      localStorage.setItem(QURAN_TR_KEY, quranTranslation)
     } catch {
       /* ignore */
     }
-  }, [fontAr, fontTr, themeReady])
+  }, [fontAr, fontTr, readingMode, readerWidth, lineSpacing, quranTranslation, themeReady])
 
   const t = useCallback(
     (ru: string, en: string) => (lang === 'ru' ? ru : en),
@@ -204,9 +254,18 @@ export function AppProvider({
 
   const setFontAr = useCallback((n: number) => setFontArState(clampScale(n)), [])
   const setFontTr = useCallback((n: number) => setFontTrState(clampScale(n)), [])
+  const setReadingMode = useCallback((m: ReadingMode) => setReadingModeState(m), [])
+  const setReaderWidth = useCallback((w: ReaderWidth) => setReaderWidthState(w), [])
+  const setLineSpacing = useCallback((s: LineSpacing) => setLineSpacingState(s), [])
+  const setQuranTranslation = useCallback((id: string) => {
+    if (isValidQuranTranslation(id)) setQuranTranslationState(id)
+  }, [])
   const resetFonts = useCallback(() => {
     setFontArState(FONT_SCALE_DEFAULT)
     setFontTrState(FONT_SCALE_DEFAULT)
+    setReadingModeState('both')
+    setReaderWidthState('normal')
+    setLineSpacingState('normal')
   }, [])
 
   const toggleTheme = useCallback(() => {
@@ -221,9 +280,17 @@ export function AppProvider({
       themeReady,
       fontAr,
       fontTr,
+      readingMode,
+      readerWidth,
+      lineSpacing,
+      quranTranslation,
       setLang,
       setFontAr,
       setFontTr,
+      setReadingMode,
+      setReaderWidth,
+      setLineSpacing,
+      setQuranTranslation,
       resetFonts,
       toggleLang,
       toggleTheme,
@@ -235,9 +302,17 @@ export function AppProvider({
       themeReady,
       fontAr,
       fontTr,
+      readingMode,
+      readerWidth,
+      lineSpacing,
+      quranTranslation,
       setLang,
       setFontAr,
       setFontTr,
+      setReadingMode,
+      setReaderWidth,
+      setLineSpacing,
+      setQuranTranslation,
       resetFonts,
       toggleLang,
       toggleTheme,

@@ -5,6 +5,43 @@
   animation: in 0.45s ease both;
 }
 
+:root[data-reader-width='narrow'] .reader {
+  max-width: 34rem;
+}
+
+:root[data-reader-width='wide'] .reader {
+  max-width: 56rem;
+}
+
+:root[data-reading-mode='ar'] .ayah__tr {
+  display: none;
+}
+
+:root[data-reading-mode='tr'] .ayah__ar {
+  display: none;
+}
+
+:root[data-reading-mode='ar'] .ayah__bilingual,
+:root[data-reading-mode='tr'] .ayah__bilingual {
+  grid-template-columns: 1fr;
+}
+
+:root[data-line-spacing='compact'] .ayah__ar {
+  line-height: 1.75;
+}
+
+:root[data-line-spacing='relaxed'] .ayah__ar {
+  line-height: 2.45;
+}
+
+:root[data-line-spacing='compact'] .ayah__tr {
+  line-height: 1.45;
+}
+
+:root[data-line-spacing='relaxed'] .ayah__tr {
+  line-height: 1.95;
+}
+
 .reader--wide {
   max-width: 58rem;
 }
