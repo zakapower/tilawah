@@ -402,8 +402,10 @@ export function SurahView({
     if (!surah || urlRange || !Number.isFinite(n)) return
     const storageKey = `tilawah:surah-pos:${n}`
     let readyToSave = false
+    let userInteracted = false
     let rafId = 0
-    let timer: ReturnType<typeof setTimeout> | null = null
+    let restoreTimer: ReturnType<typeof setTimeout> | null = null
+    let saveTimer: ReturnType<typeof setTimeout> | null = null
 
     const saveNow = () => {
       if (!readyToSave) return
@@ -419,10 +421,15 @@ export function SurahView({
       }
     }
 
+    const markUserInteracted = () => {
+      userInteracted = true
+      readyToSave = true
+    }
+
     const onScroll = () => {
       if (!readyToSave) return
-      if (timer) clearTimeout(timer)
-      timer = setTimeout(saveNow, 150)
+      if (saveTimer) clearTimeout(saveTimer)
+      saveTimer = setTimeout(saveNow, 150)
     }
 
     const onVisibility = () => {
@@ -437,11 +444,17 @@ export function SurahView({
         savedY = 0
       }
       if (savedY > 40) {
-        window.scrollTo(0, savedY)
-        rafId = requestAnimationFrame(() => {
-          window.scrollTo(0, savedY)
+        const apply = () => {
+          if (!userInteracted) {
+            window.scrollTo({ top: savedY, behavior: 'instant' as ScrollBehavior })
+          }
+        }
+        apply()
+        rafId = requestAnimationFrame(apply)
+        restoreTimer = setTimeout(() => {
+          apply()
           readyToSave = true
-        })
+        }, 120)
       } else {
         readyToSave = true
       }
@@ -449,13 +462,20 @@ export function SurahView({
       readyToSave = true
     }
 
+    window.addEventListener('wheel', markUserInteracted, { passive: true })
+    window.addEventListener('touchmove', markUserInteracted, { passive: true })
+    window.addEventListener('keydown', markUserInteracted, { passive: true })
     window.addEventListener('scroll', onScroll, { passive: true })
     window.addEventListener('pagehide', saveNow)
     document.addEventListener('visibilitychange', onVisibility)
     return () => {
       if (rafId) cancelAnimationFrame(rafId)
-      if (timer) clearTimeout(timer)
+      if (restoreTimer) clearTimeout(restoreTimer)
+      if (saveTimer) clearTimeout(saveTimer)
       saveNow()
+      window.removeEventListener('wheel', markUserInteracted)
+      window.removeEventListener('touchmove', markUserInteracted)
+      window.removeEventListener('keydown', markUserInteracted)
       window.removeEventListener('scroll', onScroll)
       window.removeEventListener('pagehide', saveNow)
       document.removeEventListener('visibilitychange', onVisibility)
