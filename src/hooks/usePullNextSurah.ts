@@ -19,11 +19,13 @@ export function usePullNextSurah({
   nextSurah,
   nextLabel,
   lang,
+  translation,
   enabled,
 }: {
   nextSurah: number | null
   nextLabel: string
   lang: Lang
+  translation: string
   enabled: boolean
 }) {
   const router = useRouter()
@@ -88,7 +90,7 @@ export function usePullNextSurah({
 
       if (!prefetched) {
         prefetched = true
-        prefetchSurah(nextSurah, lang)
+        prefetchSurah(nextSurah, translation)
       }
 
       const el = rootRef.current
@@ -168,7 +170,7 @@ export function usePullNextSurah({
       window.removeEventListener('touchend', onTouchEnd)
       window.removeEventListener('touchcancel', onTouchCancel)
     }
-  }, [enabled, nextSurah, nextLabel, lang, router])
+  }, [enabled, nextSurah, nextLabel, lang, translation, router])
 
   return { rootRef, textRef }
 }

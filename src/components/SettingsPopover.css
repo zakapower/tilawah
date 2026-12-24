@@ -340,6 +340,8 @@
   .settings--menu .settings__panel {
     position: static;
     width: 100%;
+    max-height: none;
+    overflow: visible;
     margin-top: 0.35rem;
     box-shadow: none;
   }

@@ -13,8 +13,20 @@
   max-width: 56rem;
 }
 
+:root[data-reader-width='narrow'] .reader--wide {
+  max-width: 44rem;
+}
+
+:root[data-reader-width='wide'] .reader--wide {
+  max-width: 70rem;
+}
+
 :root[data-reading-mode='ar'] .ayah__tr {
   display: none;
+}
+
+:root[data-reading-mode='ar'] .ayah__ar {
+  margin-bottom: 0;
 }
 
 :root[data-reading-mode='tr'] .ayah__ar {

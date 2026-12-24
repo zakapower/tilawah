@@ -107,10 +107,8 @@ export function prefetchSurah(number: number, editionOrLang: string) {
 }
 
 /** Idle-warm first surahs from the list page. */
-export function warmQuranList(lang: 'ru' | 'en', count = 4) {
-  const other: 'ru' | 'en' = lang === 'ru' ? 'en' : 'ru'
+export function warmQuranList(editionOrLang: string, count = 4) {
   for (let n = 1; n <= count; n++) {
-    warmCache(() => fetchSurah(n, lang))
-    warmCache(() => fetchSurah(n, other))
+    warmCache(() => fetchSurah(n, editionOrLang))
   }
 }

@@ -150,7 +150,7 @@
 
 .card-list li a {
   display: grid;
-  grid-template-columns: 2.75rem 1fr;
+  grid-template-columns: auto 1fr;
   gap: 0.85rem;
   align-items: center;
   padding: 0.9rem 1rem;
@@ -178,8 +178,9 @@
 .card-list__n {
   display: grid;
   place-items: center;
-  width: 2.65rem;
+  min-width: 2.65rem;
   height: 2.65rem;
+  padding: 0 0.45rem;
   border-radius: 0.6rem;
   background: color-mix(in srgb, var(--accent) 12%, var(--surface));
   font-variant-numeric: tabular-nums;
@@ -187,6 +188,8 @@
   font-weight: 700;
   font-size: 0.9rem;
   line-height: 1;
+  white-space: nowrap;
+  box-sizing: border-box;
 }
 
 .card-list__body {

@@ -173,7 +173,7 @@ function SurahNav({
   top?: boolean
   lang: 'ru' | 'en'
 }) {
-  const { t } = useApp()
+  const { t, quranTranslation } = useApp()
   const audio = useQuranAudio()
   const activeHere = audio.visible && audio.surah === n
   const showPause = activeHere && audio.playing
@@ -183,7 +183,7 @@ function SurahNav({
       <Link
         className="reader__nav-btn"
         href={`/quran/${n - 1}`}
-        onPointerEnter={() => prefetchSurah(n - 1, lang)}
+        onPointerEnter={() => prefetchSurah(n - 1, quranTranslation)}
         aria-label={t('Предыдущая сура', 'Previous surah')}
         title={t('Предыдущая сура', 'Previous surah')}
       >
@@ -198,7 +198,7 @@ function SurahNav({
       <Link
         className="reader__nav-btn"
         href={`/quran/${n + 1}`}
-        onPointerEnter={() => prefetchSurah(n + 1, lang)}
+        onPointerEnter={() => prefetchSurah(n + 1, quranTranslation)}
         aria-label={t('Следующая сура', 'Next surah')}
         title={t('Следующая сура', 'Next surah')}
       >
@@ -457,6 +457,7 @@ export function SurahView({
     nextSurah,
     nextLabel: nextSurahLabel,
     lang,
+    translation: quranTranslation,
     enabled: Boolean(surah && !urlRange && nextSurah != null),
   })
 

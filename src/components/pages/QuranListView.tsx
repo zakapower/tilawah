@@ -19,15 +19,15 @@ import './Home.css'
 import './List.css'
 
 export function QuranListView({ surahs }: { surahs: SurahMeta[] }) {
-  const { lang, t } = useApp()
+  const { lang, quranTranslation, t } = useApp()
   const router = useRouter()
   const [query, setQuery] = useState('')
 
   useRestoreListScroll('/quran', !query.trim())
 
   useEffect(() => {
-    warmQuranList(lang, 4)
-  }, [lang])
+    warmQuranList(quranTranslation, 4)
+  }, [quranTranslation])
 
   const ayahRef = useMemo(() => parseAyahRef(query), [query])
 
@@ -160,7 +160,7 @@ export function QuranListView({ surahs }: { surahs: SurahMeta[] }) {
               <li key={s.number} id={`surah-${s.number}`}>
                 <Link
                   href={`/quran/${s.number}`}
-                  onPointerEnter={() => prefetchSurah(s.number, lang)}
+                  onPointerEnter={() => prefetchSurah(s.number, quranTranslation)}
                   onClick={() => rememberSurah(s.number)}
                 >
                   <span className="card-list__n">
