@@ -43,8 +43,6 @@
   width: min(20rem, calc(100vw - 2rem));
   max-height: min(78vh, 36rem);
   overflow-y: auto;
-  scrollbar-width: thin;
-  scrollbar-color: color-mix(in srgb, var(--muted) 35%, transparent) transparent;
   padding: 1rem 1.05rem 0.95rem;
   border: 1px solid var(--line);
   border-radius: 0.65rem;
@@ -53,7 +51,13 @@
 }
 
 .settings__panel::-webkit-scrollbar {
-  width: 6px;
+  width: 5px;
+}
+
+.settings__panel::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
 }
 
 .settings__panel::-webkit-scrollbar-track {
@@ -62,6 +66,10 @@
 
 .settings__panel::-webkit-scrollbar-thumb {
   border-radius: 999px;
+  background: transparent;
+}
+
+.settings__panel:hover::-webkit-scrollbar-thumb {
   background: color-mix(in srgb, var(--muted) 35%, transparent);
 }
 
