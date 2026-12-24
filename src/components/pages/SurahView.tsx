@@ -401,15 +401,15 @@ export function SurahView({
   useEffect(() => {
     if (!surah || urlRange || !Number.isFinite(n)) return
     const storageKey = `tilawah:surah-pos:${n}`
+    const expectedPath = `/quran/${n}`
     let readyToSave = false
     let userInteracted = false
+    let lastValidY: number | null = null
     let rafId = 0
     let restoreTimer: ReturnType<typeof setTimeout> | null = null
     let saveTimer: ReturnType<typeof setTimeout> | null = null
 
-    const saveNow = () => {
-      if (!readyToSave) return
-      const y = Math.round(window.scrollY)
+    const writePos = (y: number) => {
       try {
         if (y < 40) {
           localStorage.removeItem(storageKey)
@@ -421,6 +421,11 @@ export function SurahView({
       }
     }
 
+    const flushSaved = () => {
+      if (!readyToSave || lastValidY == null) return
+      writePos(lastValidY)
+    }
+
     const markUserInteracted = () => {
       userInteracted = true
       readyToSave = true
@@ -428,12 +433,14 @@ export function SurahView({
 
     const onScroll = () => {
       if (!readyToSave) return
+      if (window.location.pathname !== expectedPath) return
+      lastValidY = Math.round(window.scrollY)
       if (saveTimer) clearTimeout(saveTimer)
-      saveTimer = setTimeout(saveNow, 150)
+      saveTimer = setTimeout(flushSaved, 100)
     }
 
     const onVisibility = () => {
-      if (document.visibilityState === 'hidden') saveNow()
+      if (document.visibilityState === 'hidden') flushSaved()
     }
 
     if (!window.location.hash && !pendingShowAllAnchor) {
@@ -466,18 +473,18 @@ export function SurahView({
     window.addEventListener('touchmove', markUserInteracted, { passive: true })
     window.addEventListener('keydown', markUserInteracted, { passive: true })
     window.addEventListener('scroll', onScroll, { passive: true })
-    window.addEventListener('pagehide', saveNow)
+    window.addEventListener('pagehide', flushSaved)
     document.addEventListener('visibilitychange', onVisibility)
     return () => {
       if (rafId) cancelAnimationFrame(rafId)
       if (restoreTimer) clearTimeout(restoreTimer)
       if (saveTimer) clearTimeout(saveTimer)
-      saveNow()
+      flushSaved()
       window.removeEventListener('wheel', markUserInteracted)
       window.removeEventListener('touchmove', markUserInteracted)
       window.removeEventListener('keydown', markUserInteracted)
       window.removeEventListener('scroll', onScroll)
-      window.removeEventListener('pagehide', saveNow)
+      window.removeEventListener('pagehide', flushSaved)
       document.removeEventListener('visibilitychange', onVisibility)
     }
   }, [surah?.number, urlRange, n])
