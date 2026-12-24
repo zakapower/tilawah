@@ -192,6 +192,7 @@
 .card-list__body {
   display: grid;
   gap: 0.25rem;
+  min-width: 0;
 }
 
 .card-list__body strong {
@@ -213,7 +214,10 @@
 
 .card-list__meta {
   color: var(--muted);
-  font-size: 0.9rem;
+  font-size: 0.85rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .sr-only {
