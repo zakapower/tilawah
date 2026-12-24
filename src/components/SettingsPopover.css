@@ -43,11 +43,30 @@
   width: min(20rem, calc(100vw - 2rem));
   max-height: min(78vh, 36rem);
   overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--muted) 35%, transparent) transparent;
   padding: 1rem 1.05rem 0.95rem;
   border: 1px solid var(--line);
   border-radius: 0.65rem;
   background: var(--surface);
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22);
+}
+
+.settings__panel::-webkit-scrollbar {
+  width: 6px;
+}
+
+.settings__panel::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.settings__panel::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--muted) 35%, transparent);
+}
+
+.settings__panel::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--muted) 55%, transparent);
 }
 
 .settings__title {
