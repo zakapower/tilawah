@@ -20,19 +20,41 @@ export function classifyGradeText(raw: string): HadithGradeBucket | undefined {
   return undefined
 }
 
+export type ResolvedHadithGrade = {
+  grade: HadithGradeBucket
+  detail?: string
+}
+
+export function resolveHadithGradeInfo(
+  bookId: string,
+  grades?: RawHadithGrade[],
+): ResolvedHadithGrade | undefined {
+  if (bookId === 'bukhari' || bookId === 'muslim') return { grade: 'sahih' }
+  if (!grades || grades.length === 0) return undefined
+
+  const valid = grades.filter((g) => g.grade && g.grade.trim())
+  if (valid.length === 0) return undefined
+
+  const albani = valid.find((g) => g.name && /albani/i.test(g.name))
+  const chosen = albani ?? valid[0]
+  const grade = classifyGradeText(chosen.grade!)
+  if (!grade) return undefined
+
+  const ordered = [chosen, ...valid.filter((g) => g !== chosen)]
+  const detail = ordered
+    .map((g) =>
+      g.name?.trim() ? `${g.name.trim()}: ${g.grade!.trim()}` : g.grade!.trim(),
+    )
+    .join('\n')
+
+  return { grade, detail: detail || undefined }
+}
+
 export function resolveHadithGrade(
   bookId: string,
   grades?: RawHadithGrade[],
 ): HadithGradeBucket | undefined {
-  if (bookId === 'bukhari' || bookId === 'muslim') return 'sahih'
-  if (!grades || grades.length === 0) return undefined
-
-  const albani = grades.find(
-    (g) => g.name && /albani/i.test(g.name) && g.grade && g.grade.trim(),
-  )
-  const chosen = albani ?? grades.find((g) => g.grade && g.grade.trim())
-  if (!chosen?.grade) return undefined
-  return classifyGradeText(chosen.grade)
+  return resolveHadithGradeInfo(bookId, grades)?.grade
 }
 
 const LABELS: Record<HadithGradeBucket, { ru: string; en: string }> = {

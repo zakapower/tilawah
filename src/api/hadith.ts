@@ -4,7 +4,7 @@ import { getHadithSectionsStatic } from '../data/hadithSectionsMeta'
 import { sectionNameRu } from '../data/hadithSectionsRu'
 import { cacheGet, cacheSet } from '../utils/pageCache'
 import { normalizeHadithText, ruTranslationLooksComplete } from '../utils/hadithText'
-import { resolveHadithGrade, type RawHadithGrade } from '../utils/hadithGrade'
+import { resolveHadithGradeInfo, type RawHadithGrade } from '../utils/hadithGrade'
 
 const CDN = 'https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1'
 
@@ -151,14 +151,15 @@ function mapHadiths(
       const n = ar.hadithnumber
       const arabicText = ar.text ? normalizeHadithText(ar.text) : undefined
       const text = translations.get(n) ?? ''
-      const grade = resolveHadithGrade(bookId, ar.grades)
+      const gradeInfo = resolveHadithGradeInfo(bookId, ar.grades)
       return {
         id: `${bookId}-${n}`,
         number: n,
         arabic: arabicText || undefined,
         text,
         reference: ar.reference,
-        grade,
+        grade: gradeInfo?.grade,
+        gradeDetail: gradeInfo?.detail,
       }
     })
     .filter((h) => h.text || h.arabic)

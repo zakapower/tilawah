@@ -57,7 +57,10 @@ const HadithCard = memo(function HadithCard({
             {Number.isInteger(h.number) ? h.number : String(h.number)}
           </p>
           {h.grade && (
-            <span className={`ayah__grade ayah__grade--${h.grade}`}>
+            <span
+              className={`ayah__grade ayah__grade--${h.grade}`}
+              title={h.gradeDetail}
+            >
               {hadithGradeLabel(h.grade, lang)}
             </span>
           )}

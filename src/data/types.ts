@@ -57,4 +57,5 @@ export interface HadithItem {
   text: string
   reference?: { book: number; hadith: number }
   grade?: HadithGradeBucket
+  gradeDetail?: string
 }
