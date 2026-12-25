@@ -272,17 +272,126 @@
   min-width: 0;
 }
 
+.ayah__grade-wrap {
+  position: relative;
+  display: inline-flex;
+}
+
 .ayah__grade {
   display: inline-flex;
   align-items: center;
-  padding: 0.12rem 0.5rem;
+  gap: 0.25rem;
+  padding: 0.14rem 0.52rem;
   border: 1px solid var(--line);
   border-radius: 999px;
+  font: inherit;
   font-size: 0.75rem;
   font-weight: 500;
   line-height: 1.35;
   letter-spacing: 0.01em;
   white-space: nowrap;
+}
+
+.ayah__grade--btn {
+  appearance: none;
+  cursor: pointer;
+  transition:
+    filter 0.15s ease,
+    border-color 0.15s ease,
+    background-color 0.15s ease;
+}
+
+.ayah__grade--btn:hover {
+  filter: brightness(1.08);
+}
+
+.ayah__grade-chev {
+  flex: none;
+  opacity: 0.75;
+  transition: transform 0.18s ease;
+}
+
+.ayah__grade--btn.is-open .ayah__grade-chev {
+  transform: rotate(180deg);
+}
+
+.ayah__grade-pop {
+  position: absolute;
+  top: calc(100% + 0.4rem);
+  left: 0;
+  z-index: 30;
+  width: min(19rem, calc(100vw - 3rem));
+  padding: 0.75rem 0.85rem;
+  border: 1px solid var(--line);
+  border-radius: 0.65rem;
+  background: var(--surface);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.28);
+  text-align: left;
+}
+
+.ayah__grade-pop-title {
+  margin: 0 0 0.5rem;
+  font-size: 0.76rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.ayah__grade-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.45rem;
+}
+
+.ayah__grade-row {
+  display: grid;
+  gap: 0.1rem;
+  padding-bottom: 0.45rem;
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
+}
+
+.ayah__grade-row:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.ayah__grade-scholar {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--ink);
+  line-height: 1.3;
+}
+
+.ayah__grade-verdict {
+  font-size: 0.78rem;
+  color: var(--muted);
+  line-height: 1.3;
+}
+
+.ayah__grade-verdict--sahih {
+  color: var(--accent);
+}
+
+.ayah__grade-verdict--hasan {
+  color: #5b9bd5;
+}
+
+.ayah__grade-verdict--daif {
+  color: #d49b38;
+}
+
+.ayah__grade-verdict--mawdu {
+  color: #d66565;
+}
+
+.ayah__grade-note {
+  margin: 0;
+  font-size: 0.83rem;
+  line-height: 1.45;
+  color: var(--ink);
 }
 
 .ayah__grade--sahih {

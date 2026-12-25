@@ -50,6 +50,12 @@ export interface HadithSectionMeta {
 
 export type HadithGradeBucket = 'sahih' | 'hasan' | 'daif' | 'mawdu'
 
+export interface HadithGradeEntry {
+  scholar: string
+  gradeText: string
+  bucket?: HadithGradeBucket
+}
+
 export interface HadithItem {
   id: string
   number: number
@@ -57,5 +63,6 @@ export interface HadithItem {
   text: string
   reference?: { book: number; hadith: number }
   grade?: HadithGradeBucket
-  gradeDetail?: string
+  gradeEntries?: HadithGradeEntry[]
+  gradeNote?: string
 }

@@ -1,4 +1,4 @@
-import type { HadithGradeBucket, Lang } from '../data/types'
+import type { HadithGradeBucket, HadithGradeEntry, Lang } from '../data/types'
 
 export type RawHadithGrade = {
   name?: string
@@ -20,6 +20,17 @@ export function classifyGradeText(raw: string): HadithGradeBucket | undefined {
   return undefined
 }
 
+const LABELS: Record<HadithGradeBucket, { ru: string; en: string }> = {
+  sahih: { ru: 'Сахих', en: 'Sahih' },
+  hasan: { ru: 'Хасан', en: 'Hasan' },
+  daif: { ru: 'Даиф', en: 'Da‘if' },
+  mawdu: { ru: 'Мауду', en: 'Mawdu‘' },
+}
+
+export function hadithGradeLabel(grade: HadithGradeBucket, lang: Lang): string {
+  return LABELS[grade][lang]
+}
+
 const SCHOLAR_NAMES_RU: Array<[RegExp, string]> = [
   [/albani/i, 'Аль-Альбани'],
   [/muhyi|abdul\s*hamid/i, 'Мухаммад Мухйиддин Абдуль-Хамид'],
@@ -39,18 +50,22 @@ function localizeScholarName(name: string, lang: Lang): string {
   return trimmed
 }
 
-function localizeGradeValue(raw: string, lang: Lang): string {
+function localizeGradeValue(
+  raw: string,
+  bucket: HadithGradeBucket | undefined,
+  lang: Lang,
+): string {
   const trimmed = raw.trim()
   if (lang !== 'ru') return trimmed
-  const bucket = classifyGradeText(trimmed)
   if (!bucket) return trimmed
   const ru = LABELS[bucket].ru
-  return `${ru} (${trimmed})`
+  return `${ru} · ${trimmed}`
 }
 
 export type ResolvedHadithGrade = {
   grade: HadithGradeBucket
-  detail?: string
+  entries?: HadithGradeEntry[]
+  note?: string
 }
 
 export function resolveHadithGradeInfo(
@@ -58,7 +73,24 @@ export function resolveHadithGradeInfo(
   grades?: RawHadithGrade[],
   lang: Lang = 'en',
 ): ResolvedHadithGrade | undefined {
-  if (bookId === 'bukhari' || bookId === 'muslim') return { grade: 'sahih' }
+  if (bookId === 'bukhari') {
+    return {
+      grade: 'sahih',
+      note:
+        lang === 'ru'
+          ? '«Сахих аль-Бухари» — один из двух наиболее достоверных сборников (Сахихайн). Все хадисы в нём приняты учёными как достоверные.'
+          : 'Sahih al-Bukhari is one of the two most authentic collections (Sahihayn), accepted as authentic by scholarly consensus.',
+    }
+  }
+  if (bookId === 'muslim') {
+    return {
+      grade: 'sahih',
+      note:
+        lang === 'ru'
+          ? '«Сахих Муслим» — один из двух наиболее достоверных сборников (Сахихайн). Все хадисы в нём приняты учёными как достоверные.'
+          : 'Sahih Muslim is one of the two most authentic collections (Sahihayn), accepted as authentic by scholarly consensus.',
+    }
+  }
   if (!grades || grades.length === 0) return undefined
 
   const valid = grades.filter((g) => g.grade && g.grade.trim())
@@ -70,16 +102,20 @@ export function resolveHadithGradeInfo(
   if (!grade) return undefined
 
   const ordered = [chosen, ...valid.filter((g) => g !== chosen)]
-  const detail = ordered
-    .map((g) => {
-      const val = localizeGradeValue(g.grade!, lang)
-      return g.name?.trim()
-        ? `${localizeScholarName(g.name, lang)}: ${val}`
-        : val
-    })
-    .join('\n')
+  const entries: HadithGradeEntry[] = ordered.map((g) => {
+    const bucket = classifyGradeText(g.grade!)
+    return {
+      scholar: g.name?.trim()
+        ? localizeScholarName(g.name, lang)
+        : lang === 'ru'
+          ? 'Учёный'
+          : 'Scholar',
+      gradeText: localizeGradeValue(g.grade!, bucket, lang),
+      bucket,
+    }
+  })
 
-  return { grade, detail: detail || undefined }
+  return { grade, entries }
 }
 
 export function resolveHadithGrade(
@@ -87,15 +123,4 @@ export function resolveHadithGrade(
   grades?: RawHadithGrade[],
 ): HadithGradeBucket | undefined {
   return resolveHadithGradeInfo(bookId, grades)?.grade
-}
-
-const LABELS: Record<HadithGradeBucket, { ru: string; en: string }> = {
-  sahih: { ru: 'Сахих', en: 'Sahih' },
-  hasan: { ru: 'Хасан', en: 'Hasan' },
-  daif: { ru: 'Даиф', en: 'Da‘if' },
-  mawdu: { ru: 'Мауду', en: 'Mawdu‘' },
-}
-
-export function hadithGradeLabel(grade: HadithGradeBucket, lang: Lang): string {
-  return LABELS[grade][lang]
 }

@@ -160,7 +160,8 @@ function mapHadiths(
         text,
         reference: ar.reference,
         grade: gradeInfo?.grade,
-        gradeDetail: gradeInfo?.detail,
+        gradeEntries: gradeInfo?.entries,
+        gradeNote: gradeInfo?.note,
       }
     })
     .filter((h) => h.text || h.arabic)

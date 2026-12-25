@@ -3,7 +3,7 @@
 import { memo, startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useParams, useSearchParams } from 'next/navigation'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react'
 import { fetchHadithSection, fetchHadithSections, peekHadithSection, peekHadithSections, prefetchHadithSection, prefetchNearbyHadithSections, seedHadithSection, seedHadithSections, warmHadithSectionBothLangs } from '@/api/hadith'
 import { getHadithCollection } from '@/data/hadithCatalog'
 import type { HadithItem, HadithSectionMeta } from '@/data/types'
@@ -16,6 +16,95 @@ import { hadithGradeLabel } from '@/utils/hadithGrade'
 import { splitHadithLead } from '@/utils/hadithText'
 import { useApp } from '@/context/AppContext'
 import './Reader.css'
+
+function HadithGradeBadge({
+  h,
+  lang,
+  t,
+}: {
+  h: HadithItem
+  lang: 'ru' | 'en'
+  t: (ru: string, en: string) => string
+}) {
+  const [open, setOpen] = useState(false)
+  const wrapRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!open) return
+    const onPointer = (e: PointerEvent) => {
+      if (!wrapRef.current?.contains(e.target as Node)) setOpen(false)
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false)
+    }
+    document.addEventListener('pointerdown', onPointer)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('pointerdown', onPointer)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [open])
+
+  if (!h.grade) return null
+  const hasInfo = Boolean((h.gradeEntries && h.gradeEntries.length > 0) || h.gradeNote)
+
+  if (!hasInfo) {
+    return (
+      <span className={`ayah__grade ayah__grade--${h.grade}`}>
+        {hadithGradeLabel(h.grade, lang)}
+      </span>
+    )
+  }
+
+  return (
+    <div className="ayah__grade-wrap" ref={wrapRef}>
+      <button
+        type="button"
+        className={`ayah__grade ayah__grade--btn ayah__grade--${h.grade}${open ? ' is-open' : ''}`}
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+      >
+        <span>{hadithGradeLabel(h.grade, lang)}</span>
+        <ChevronDown
+          className="ayah__grade-chev"
+          size={12}
+          strokeWidth={2.25}
+          aria-hidden="true"
+        />
+      </button>
+
+      {open && (
+        <div
+          className="ayah__grade-pop"
+          role="dialog"
+          aria-label={t('Оценки учёных', 'Scholar grades')}
+        >
+          <p className="ayah__grade-pop-title">
+            {h.gradeEntries && h.gradeEntries.length > 0
+              ? t('Оценки учёных', 'Scholar grades')
+              : t('Достоверность', 'Authenticity')}
+          </p>
+          {h.gradeEntries && h.gradeEntries.length > 0 ? (
+            <ul className="ayah__grade-list">
+              {h.gradeEntries.map((entry, idx) => (
+                <li key={`${entry.scholar}-${idx}`} className="ayah__grade-row">
+                  <span className="ayah__grade-scholar">{entry.scholar}</span>
+                  <span
+                    className={`ayah__grade-verdict${entry.bucket ? ` ayah__grade-verdict--${entry.bucket}` : ''}`}
+                  >
+                    {entry.gradeText}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="ayah__grade-note">{h.gradeNote}</p>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
 
 function HadithTranslation({ text }: { text: string }) {
   const parts = useMemo(() => splitHadithLead(text), [text])
@@ -56,14 +145,7 @@ const HadithCard = memo(function HadithCard({
           <p className="ayah__n">
             {Number.isInteger(h.number) ? h.number : String(h.number)}
           </p>
-          {h.grade && (
-            <span
-              className={`ayah__grade ayah__grade--${h.grade}`}
-              title={h.gradeDetail}
-            >
-              {hadithGradeLabel(h.grade, lang)}
-            </span>
-          )}
+          <HadithGradeBadge h={h} lang={lang} t={t} />
         </div>
         <div className="ayah__actions">
           <FavoriteButton
