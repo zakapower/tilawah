@@ -152,7 +152,7 @@ function mapHadiths(
       const n = ar.hadithnumber
       const arabicText = ar.text ? normalizeHadithText(ar.text) : undefined
       const text = translations.get(n) ?? ''
-      const gradeInfo = resolveHadithGradeInfo(bookId, ar.grades, lang)
+      const gradeInfo = resolveHadithGradeInfo(bookId, ar.grades, lang, ar.text)
       return {
         id: `${bookId}-${n}`,
         number: n,
