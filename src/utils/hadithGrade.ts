@@ -96,6 +96,26 @@ function localizeScholarName(name: string, lang: Lang): string {
   return trimmed
 }
 
+const GRADE_PHRASES_RU: Array<[RegExp, string]> = [
+  [/\bhasan\s+sahih\s+gharib\b/i, 'Хасан Сахих Гариб'],
+  [/\bhasan\s+sahih\b/i, 'Хасан Сахих'],
+  [/\bsahih\s+lighairihi\b/i, 'Сахих ли-гайрихи'],
+  [/\bhasan\s+lighairihi\b/i, 'Хасан ли-гайрихи'],
+  [/\bbukhari\s+and\s+muslim\b|\bagreed\s+upon\b/i, 'Сахих (Бухари и Муслим)'],
+  [/\bsahih\s+bukhari\b/i, 'Сахих (Бухари)'],
+  [/\bsahih\s+muslim\b/i, 'Сахих (Муслим)'],
+  [/\bisnaad\s+sahih\b|\bsahih\s+isnaad\b/i, 'Достоверный иснад'],
+  [/\bisnaad\s+hasan\b|\bhasan\s+isnaad\b/i, 'Хороший иснад'],
+  [/\bisnaad\s+da['`’]?if\b|\bda['`’]?if\s+isnaad\b/i, 'Слабый иснад'],
+  [/\bda['`’]?if\s+jiddan\b|\bvery\s+weak\b/i, 'Очень слабый (Даиф)'],
+  [/\b(mawdu|maudu|mawdoo|fabricated|forged)\b/i, 'Мауду'],
+  [/\bmunkar\b/i, 'Мункар (Даиф)'],
+  [/\bshadh\b/i, 'Шазз (Даиф)'],
+  [/\bhasan\s+gharib\b/i, 'Хасан Гариб'],
+  [/\bsahih\s+gharib\b/i, 'Сахих Гариб'],
+  [/\bgharib\b/i, 'Гариб'],
+]
+
 function localizeGradeValue(
   raw: string,
   bucket: HadithGradeBucket | undefined,
@@ -103,9 +123,10 @@ function localizeGradeValue(
 ): string {
   const trimmed = raw.trim()
   if (lang !== 'ru') return trimmed
-  if (!bucket) return trimmed
-  const ru = LABELS[bucket].ru
-  return `${ru} · ${trimmed}`
+  for (const [re, ru] of GRADE_PHRASES_RU) {
+    if (re.test(trimmed)) return ru
+  }
+  return bucket ? LABELS[bucket].ru : trimmed
 }
 
 export type ResolvedHadithGrade = {
